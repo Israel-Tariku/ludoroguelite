@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useGameStore } from '../store/gameStore';
-import { CharacterSelect } from './CharacterSelect';
 
 export function Lobby() {
   const store = useGameStore();
   const [name, setName] = useState('');
   const [joinCode, setJoinCode] = useState('');
-  const [char, setChar] = useState('vanguard');
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const socket = store.socket;
@@ -15,12 +14,59 @@ export function Lobby() {
     return () => socket.off('room:players');
   }, [store.socket]);
 
+  const handleCopy = () => {
+    if (!store.roomCode) return;
+    navigator.clipboard.writeText(store.roomCode).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   if (store.roomCode) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h3>Room: <span style={{ color: '#ffd700' }}>{store.roomCode}</span></h3>
-        <div>Players: {store.players.map(p => `${p.name} (${p.character})`).join(', ')}</div>
-        <button onClick={() => store.startGame()} style={{ padding: '8px 16px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 440 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <h3 style={{ margin: 0 }}>
+            Room: <span style={{ color: '#ffd700' }}>{store.roomCode}</span>
+          </h3>
+          <button
+            onClick={handleCopy}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 8,
+              border: '1px solid #ffd700',
+              background: copied ? '#2e7d32' : '#2a2a40',
+              color: '#fff',
+              cursor: 'pointer',
+              fontWeight: 'bold',
+              fontSize: 13,
+            }}
+          >
+            {copied ? 'Copied! ✓' : 'Copy Code'}
+          </button>
+        </div>
+
+        <div>
+          Players ({store.players.length}):
+          <ul style={{ margin: '8px 0 0 0', paddingLeft: 20 }}>
+            {store.players.map(p => (
+              <li key={p.id}>{p.name}</li>
+            ))}
+          </ul>
+        </div>
+
+        <button
+          onClick={() => store.startGame()}
+          style={{
+            padding: '10px 16px',
+            fontSize: 16,
+            fontWeight: 'bold',
+            borderRadius: 10,
+            border: 'none',
+            background: 'linear-gradient(135deg, #ffd700, #ff8c00)',
+            color: '#1a1a1a',
+            cursor: 'pointer',
+          }}
+        >
           Start Game (ጨዋታ ጀምር)
         </button>
       </div>
@@ -33,27 +79,44 @@ export function Lobby() {
         placeholder="Your name (ስምህ)"
         value={name}
         onChange={e => setName(e.target.value)}
-        style={{ padding: 8 }}
+        style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#1e1e2f', color: '#fff' }}
       />
-      <CharacterSelect onSelect={setChar} />
+
       <button
-        onClick={() => store.createRoom(name || 'Player', char)}
-        style={{ padding: '8px 16px' }}
+        onClick={() => store.createRoom(name || 'Player', 'vanguard')}
+        style={{
+          padding: '10px 16px',
+          fontSize: 16,
+          fontWeight: 'bold',
+          borderRadius: 10,
+          border: 'none',
+          background: 'linear-gradient(135deg, #ffd700, #ff8c00)',
+          color: '#1a1a1a',
+          cursor: 'pointer',
+        }}
       >
         Create Room (ክፍል ፍጠር)
       </button>
+
       <div style={{ display: 'flex', gap: 8 }}>
         <input
           placeholder="Room Code"
           value={joinCode}
           onChange={e => setJoinCode(e.target.value.toUpperCase())}
-          style={{ padding: 8, flex: 1 }}
+          style={{ padding: 10, flex: 1, borderRadius: 8, border: '1px solid #444', background: '#1e1e2f', color: '#fff' }}
         />
         <button
-          onClick={() => store.joinRoom(joinCode, name || 'Player', char)}
-          style={{ padding: '8px 16px' }}
+          onClick={() => store.joinRoom(joinCode, name || 'Player', 'vanguard')}
+          style={{
+            padding: '10px 16px',
+            borderRadius: 8,
+            border: 'none',
+            background: '#333',
+            color: '#fff',
+            cursor: 'pointer',
+          }}
         >
-          Join (ተቀላቀል)
+          Join (ተቀላልቀል)
         </button>
       </div>
     </div>

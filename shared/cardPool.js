@@ -1,4 +1,4 @@
-// shared/cardPool.js — 20 starter cards, expand after playtesting
+// shared/cardPool.js — 26 cards (20 original + 6 new), expand after playtesting
 
 export const CARD_POOL = [
   // ---------- COMMON (60%) ----------
@@ -72,6 +72,27 @@ export const CARD_POOL = [
     description_en: 'Your token on a star gains +1 move next turn.',
     description_am: 'በኮከብ ላይ ያለህ ቃና በሚቀጥለው ተራ +1 ይንቀሳቀሳል።',
   },
+  {
+    id: 'bounce_back', name_en: 'Bounce Back', name_am: 'ወደኋላ መንገሳት',
+    rarity: 'common', target: 'chosen_opponent', effect_type: 'instant',
+    effect: { bounce_back_steps: 3 },
+    description_en: 'Pick an opponent token on the track; send it back 3 steps (min 1).',
+    description_am: 'በመንገድ ላይ ያለን የጠላት ቃና ምረጥ፤ 3 እርምጃ ወደኋላ መልሰው።',
+  },
+  {
+    id: 'star_magnet', name_en: 'Star Magnet', name_am: 'የኮከብ ማግኔት',
+    rarity: 'common', target: 'self', effect_type: 'until_consumed',
+    effect: { snap_to_star_within: 2 },
+    description_en: 'Next roll landing within 2 steps of a gold star snaps to it.',
+    description_am: 'በሚቀጥለው ጣል ከኮከብ 2 እርምጃ ውስጥ ከሆነ ወደ ኮከቡ ይሳባል።',
+  },
+  {
+    id: 'lucky_escape', name_en: 'Lucky Escape', name_am: 'ዕድለኛ ማምለጫ',
+    rarity: 'common', target: 'self', effect_type: 'until_consumed',
+    effect: { escape_capture_steps: 2 },
+    description_en: 'Next capture against you: token escapes 2 steps forward instead.',
+    description_am: 'በሚቀጥለው መያዝ ላይ ቃናህ ከመወገድ ይልቅ 2 እርምጃ ወደፊት ይራመዳል።',
+  },
 
   // ---------- RARE (30%) ----------
   {
@@ -85,14 +106,14 @@ export const CARD_POOL = [
     id: 'double_or_nothing', name_en: 'Double or Nothing', name_am: 'ሁለት ወይም ምንም',
     rarity: 'rare', target: 'chosen_token', effect_type: 'instant',
     effect: { gamble: { win_steps: 6, lose: 'to_base' } },
-    description_en: 'Chosen token jumps +6 or returns to base (50/50).',
-    description_am: 'የተመረጠ ቃና +6 ይዘላል ወይም ወደ መነሻ ይመለሳል (50/50)።',
+    description_en: 'Chosen opponent token jumps +6 or returns to base (50/50).',
+    description_am: 'የተመረጠ የጠላት ቃና +6 ይዘላል ወይም ወደ መነሻ ይመለሳል (50/50)።',
   },
   {
     id: 'blood_rush', name_en: 'Blood Rush', name_am: 'የደም ፍጥነት',
     rarity: 'rare', target: 'self', effect_type: 'permanent',
     effect: { all_tokens_move_delta: 2, capture_against_extra_back: 4 },
-    description_en: 'All your tokens +2 move; captures against you send back 4 extra.',
+    description_en: 'All your tokens +2 move (capped); captures against you send back 4 extra.',
     description_am: 'ሁሉም ቃናዎችህ +2 ይንቀሳቀሳሉ፤ ሲያዙ ተጨማሪ 4 ወደኋላ ይመለሳሉ።',
   },
   {
@@ -123,6 +144,27 @@ export const CARD_POOL = [
     description_en: 'One random safe cell becomes a trap for one lap.',
     description_am: 'አንድ የዘፈቀደ ደህንነቱ የተጠበቀ ሴል ለአንድ ዙር ወጥመድ ይሆናል።',
   },
+  {
+    id: 'swap_closest', name_en: 'Swap Closest', name_am: 'የቅርብን መቀያየር',
+    rarity: 'rare', target: 'chosen_opponent', effect_type: 'instant',
+    effect: { swap_closest_tokens: true },
+    description_en: 'Pick an opponent: swap your closest-to-home token with their closest-to-home token.',
+    description_am: 'ጠላት ምረጥ፤ ወደ ቤት ቅርብ የሆነውን ቃናህን ከእሱ ቅርብ ቃና ጋር ቀያይር።',
+  },
+  {
+    id: 'twin_six', name_en: 'Twin Six', name_am: 'መንትያ ስድስት',
+    rarity: 'rare', target: 'self', effect_type: 'next_event',
+    effect: { force_next_roll: 6 },
+    description_en: 'Your next roll is forced to be a 6 (counts toward the 3-six rule).',
+    description_am: 'የሚቀጥለው ጣልህ በግድ 6 ይሆናል (የ3-ስድስት ደንብ ይቆጠራል)።',
+  },
+  {
+    id: 'tax_collector', name_en: 'Tax Collector', name_am: 'የግብር ሰብሳቢ',
+    rarity: 'rare', target: 'chosen_opponent', effect_type: 'next_event',
+    effect: { skip_next_roll_unless_six: true },
+    description_en: 'Chosen opponent skips their next turn unless they roll a 6.',
+    description_am: 'የተመረጠው ተጫዋች 6 ካልጣለ ቀጣይ ተራውን ያለፋል።',
+  },
 
   // ---------- WILD (10%) ----------
   {
@@ -143,7 +185,7 @@ export const CARD_POOL = [
     id: 'fortunes_favor', name_en: "Fortune's Favor", name_am: 'የዕድል ሞገስ',
     rarity: 'wild', target: 'self', effect_type: 'permanent',
     effect: { all_tokens_move_delta: 1, all_captures_delta: -1 },
-    description_en: '+1 permanent move for all your tokens; -1 on all your captures.',
+    description_en: '+1 permanent move for all your tokens (capped); -1 on all your captures.',
     description_am: 'ለሁሉም ቃናዎችህ ቋሚ +1 እርምጃ፤ በሁሉም መያዞችህ -1።',
   },
 ];

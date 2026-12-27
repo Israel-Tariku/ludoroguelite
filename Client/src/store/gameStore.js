@@ -10,6 +10,9 @@ export const useGameStore = create((set, get) => ({
   lastRoll: null,
   lastMove: null,
   cardOffer: null,
+  pendingTarget: null,
+  rollChoice: null,
+  bonusPending: null,
   lastCardResolved: null,
   gameOver: null,
   error: null,
@@ -21,11 +24,30 @@ export const useGameStore = create((set, get) => ({
   setState: (state) => set({ state }),
   setPlayers: (players) => set({ players }),
 
-  onRolled: (payload) => set({ lastRoll: payload, diceSettled: false }),
+  onRolled: (payload) =>
+    set({
+      lastRoll: payload,
+      diceSettled: true,
+      rollChoice: null,
+      lastCardResolved: null,
+    }),
+  onRollChoice: (payload) => set({ rollChoice: payload }),
   setDiceSettled: (v) => set({ diceSettled: v }),
-  onMoved: (payload) => set({ lastMove: payload, diceSettled: true }),
+  onMoved: (payload) =>
+    set((prev) => ({
+      lastMove: { ...payload, _uid: (prev.lastMove?._uid || 0) + 1 },
+      lastRoll: null,
+      diceSettled: true,
+    })),
   onCardOffer: (offer) => set({ cardOffer: offer, diceSettled: true }),
-  onCardResolved: (resolved) => set({ cardOffer: null, lastCardResolved: resolved }),
+  onCardTargetRequest: (req) => set({ pendingTarget: req, cardOffer: null }),
+  onBonusPending: (bp) => set({ bonusPending: bp }),
+  onCardResolved: (resolved) =>
+    set({
+      cardOffer: null,
+      pendingTarget: null,
+      lastCardResolved: { ...resolved, at: Date.now() },
+    }),
   onGameOver: (payload) => set({ gameOver: payload }),
 
   createRoom: (name, character) => {
@@ -45,10 +67,41 @@ export const useGameStore = create((set, get) => ({
   roll: () => {
     get().socket.emit('turn:roll', { code: get().roomCode, playerId: get().playerId });
   },
+  chooseRoll: (chosen) => {
+    set({ rollChoice: null, lastRoll: null });
+    get().socket.emit('roll:choose', {
+      code: get().roomCode,
+      playerId: get().playerId,
+      chosen,
+    });
+  },
   move: (tokenId) => {
-    get().socket.emit('turn:move', { code: get().roomCode, playerId: get().playerId, tokenId });
+    get().socket.emit('turn:move', {
+      code: get().roomCode,
+      playerId: get().playerId,
+      tokenId,
+    });
+  },
+  takeBonusStep: (tokenId) => {
+    set({ bonusPending: null });
+    get().socket.emit('bonus:step', {
+      code: get().roomCode,
+      playerId: get().playerId,
+      tokenId,
+    });
   },
   pickCard: (cardId) => {
-    get().socket.emit('card:pick', { code: get().roomCode, playerId: get().playerId, cardId });
+    get().socket.emit('card:pick', {
+      code: get().roomCode,
+      playerId: get().playerId,
+      cardId,
+    });
+  },
+  pickTarget: (targetId) => {
+    get().socket.emit('card:target', {
+      code: get().roomCode,
+      playerId: get().playerId,
+      targetId,
+    });
   },
 }));

@@ -44,8 +44,8 @@ const START_COLOR = {
 
 const cellCenter = ([x, y]) => ({ cx: x * CELL + CELL / 2, cy: y * CELL + CELL / 2 });
 
-function baseSlotPos(player, tokenIndex) {
-  const y = YARDS[player.color];
+function baseSlotPos(color, tokenIndex) {
+  const y = YARDS[color];
   if (!y) return { cx: 7.5 * CELL, cy: 7.5 * CELL };
   return {
     cx: y.x * CELL + 1.5 * CELL + (tokenIndex % 2) * 3 * CELL,
@@ -53,25 +53,33 @@ function baseSlotPos(player, tokenIndex) {
   };
 }
 
+function homeSlotPos(color, tokenIndex) {
+  const center = 7.5 * CELL;
+  if (color === 'red')    return { cx: center - 18 + tokenIndex * 5, cy: center - 6 + (tokenIndex % 2) * 8 };
+  if (color === 'green')  return { cx: center - 6 + (tokenIndex % 2) * 8, cy: center - 18 + tokenIndex * 5 };
+  if (color === 'yellow') return { cx: center + 18 - tokenIndex * 5, cy: center + 6 - (tokenIndex % 2) * 8 };
+  if (color === 'blue')   return { cx: center + 6 - (tokenIndex % 2) * 8, cy: center + 18 - tokenIndex * 5 };
+  return { cx: center, cy: center };
+}
+
 function posToPoint(pos, color, tokenIndex) {
   if (!pos) return { cx: 7.5 * CELL, cy: 7.5 * CELL };
-  if (pos.zone === 'base') {
-    return baseSlotPos({ color }, tokenIndex);
-  }
+  if (pos.zone === 'base') return baseSlotPos(color, tokenIndex);
   if (pos.zone === 'track') return cellCenter(TRACK_PATH[pos.index] || [7, 7]);
   if (pos.zone === 'home_column') {
     const col = HOME_COLUMNS[color] || [];
     return cellCenter(col[pos.index] || [7, 7]);
   }
+  if (pos.zone === 'home') return homeSlotPos(color, tokenIndex);
   return { cx: 7.5 * CELL, cy: 7.5 * CELL };
 }
 
-function buildPath(from, to, color, tokenIndex) {
+function buildTrailPath(from, to, color, tokenIndex) {
   const points = [];
   if (!from || !to) return [posToPoint(from, color, tokenIndex), posToPoint(to, color, tokenIndex)];
 
   if (from.zone === 'base') {
-    points.push(baseSlotPos({ color }, tokenIndex));
+    points.push(baseSlotPos(color, tokenIndex));
     points.push(cellCenter(TRACK_PATH[START_CELL[color]]));
     return points;
   }
@@ -98,7 +106,7 @@ function buildPath(from, to, color, tokenIndex) {
   } else if (to.zone === 'home') {
     const col = HOME_COLUMNS[color] || [];
     for (let i = 0; i < col.length; i++) points.push(cellCenter(col[i]));
-    points.push({ cx: 7.5 * CELL, cy: 7.5 * CELL });
+    points.push(homeSlotPos(color, tokenIndex));
   }
 
   const deduped = [];
@@ -110,150 +118,101 @@ function buildPath(from, to, color, tokenIndex) {
   return deduped;
 }
 
-function stackOffset(i, total) {
-  if (total <= 1) return { dx: 0, dy: 0, r: 13 };
-  if (total === 2) return i === 0 ? { dx: -6, dy: -5, r: 10 } : { dx: 6, dy: 5, r: 10 };
-  if (total === 3) {
-    const offs = [
-      { dx: -7, dy: -5, r: 9.5 },
-      { dx: 7, dy: -5, r: 9.5 },
-      { dx: 0, dy: 7, r: 9.5 },
-    ];
-    return offs[i] || offs[0];
-  }
-  const offs = [
-    { dx: -7, dy: -7, r: 9 },
-    { dx: 7, dy: -7, r: 9 },
-    { dx: -7, dy: 7, r: 9 },
-    { dx: 7, dy: 7, r: 9 },
-  ];
-  return offs[i] || offs[0];
+function sharedOffset(index, total) {
+  if (total <= 1) return { dx: 0, dy: 0, r: 10 };
+  const angle = (index / total) * Math.PI * 2;
+  const dist = total === 2 ? 5.5 : 6.5;
+  return { dx: Math.cos(angle) * dist, dy: Math.sin(angle) * dist, r: total === 2 ? 8.5 : 7.5 };
 }
 
 export function Board() {
   const state = useGameStore(s => s.state);
   const playerId = useGameStore(s => s.playerId);
   const move = useGameStore(s => s.move);
+  const takeBonusStep = useGameStore(s => s.takeBonusStep);
   const lastRoll = useGameStore(s => s.lastRoll);
   const lastMove = useGameStore(s => s.lastMove);
-  const diceSettled = useGameStore(s => s.diceSettled);
+  const bonusPending = useGameStore(s => s.bonusPending);
 
-  const [ghost, setGhost] = useState(null);
-  const autoMoveFiredRef = useRef(false);
-
-  useEffect(() => {
-    autoMoveFiredRef.current = false;
-  }, [lastRoll]);
+  const [trail, setTrail] = useState(null);
+  const lastTrailUid = useRef(null);
 
   useEffect(() => {
-    if (!diceSettled) return;
-    if (!lastRoll?.autoMoveTokenId) return;
-    if (!state || state.turn.currentPlayerId !== playerId) return;
-    if (autoMoveFiredRef.current) return;
+    if (!lastMove || !lastMove._uid || !state) return;
+    if (lastTrailUid.current === lastMove._uid) return;
+    lastTrailUid.current = lastMove._uid;
 
-    autoMoveFiredRef.current = true;
-    const timer = setTimeout(() => move(lastRoll.autoMoveTokenId), 70);
-    return () => clearTimeout(timer);
-  }, [diceSettled, lastRoll, state, playerId, move]);
-
-  useEffect(() => {
-    if (!lastMove || !state) return;
     const player = state.players.find(p => p.id === lastMove.playerId);
     if (!player) return;
 
-    const path = buildPath(lastMove.from, lastMove.to, player.color, lastMove.tokenId);
-    if (path.length <= 1) return;
+    const points = buildTrailPath(lastMove.from, lastMove.to, player.color, lastMove.tokenId);
+    if (points.length < 2) return;
 
-    const first = path[0];
-    const durationPerTile = 100;
-    const startTime = performance.now();
+    const d = points
+      .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.cx} ${pt.cy}`)
+      .join(' ');
+    const end = points[points.length - 1];
 
-    setGhost({
-      path,
-      color: player.color,
-      cx: first.cx,
-      cy: first.cy,
-      bounce: 0,
+    setTrail({
+      d,
+      color: YARDS[player.color]?.c1 || '#fff',
+      end,
+      key: lastMove._uid,
     });
 
-    let rafId;
-    const tick = (now) => {
-      const elapsed = now - startTime;
-      const totalSteps = path.length - 1;
-      const totalDuration = totalSteps * durationPerTile;
-
-      if (elapsed >= totalDuration) {
-        setGhost(null);
-        return;
-      }
-
-      const rawStep = elapsed / durationPerTile;
-      const stepIdx = Math.min(Math.floor(rawStep), path.length - 2);
-      const segT = rawStep - stepIdx;
-      const p0 = path[stepIdx];
-      const p1 = path[stepIdx + 1];
-
-      const cx = p0.cx + (p1.cx - p0.cx) * segT;
-      const arcHeight = 10;
-      const hopOffset = -Math.sin(segT * Math.PI) * arcHeight;
-      const cy = p0.cy + (p1.cy - p0.cy) * segT + hopOffset;
-
-      setGhost(prev => (prev ? { ...prev, cx, cy, bounce: Math.sin(segT * Math.PI) } : null));
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(rafId);
-      setGhost(null);
-    };
+    const t = setTimeout(() => {
+      setTrail(prev => (prev && prev.key === lastMove._uid ? null : prev));
+    }, 1100);
+    return () => clearTimeout(t);
   }, [lastMove, state]);
 
   if (!state) return null;
 
-  const legalMoves = diceSettled ? (lastRoll?.legalMoves || []) : [];
+  const legalMoves = lastRoll?.legalMoves || [];
+  const bonusOptions = bonusPending?.options || [];
+  const myBonusPending = bonusPending?.playerId === playerId;
   const myTurn = state.turn.currentPlayerId === playerId;
 
-  // Group non-base tokens by cell for stacking
   const cellGroups = {};
   for (const p of state.players) {
     for (const t of p.tokens) {
-      if (t.pos.zone === 'base') continue;
+      if (t.pos.zone === 'base' || t.pos.zone === 'home') continue;
       const key =
         t.pos.zone === 'track'
           ? `track:${t.pos.index}`
-          : t.pos.zone === 'home_column'
-          ? `hcol:${p.color}:${t.pos.index}`
-          : 'home';
+          : `hcol:${p.color}:${t.pos.index}`;
       if (!cellGroups[key]) cellGroups[key] = [];
       cellGroups[key].push({ player: p, token: t });
     }
   }
 
-  const handleTokenClick = (e, tokenId, canMove) => {
-    if (!canMove) return;
-    e.stopPropagation();
-    move(tokenId);
-  };
-
-  const renderSingleToken = (p, t, cx, cy, r, canMove, idxKey, showGlow = true) => (
+  const renderToken = (p, t, cx, cy, r, canMove, canBonus, idxKey, showGlow) => (
     <g key={idxKey}>
       {canMove && showGlow && (
-        <circle cx={cx} cy={cy} r={r + 7} fill="none" stroke="#ffd700" strokeWidth={2.5} opacity={0.85}>
-          <animate attributeName="r" values={`${r + 4};${r + 9};${r + 4}`} dur="1.1s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0.9;0.25;0.9" dur="1.1s" repeatCount="indefinite" />
+        <circle
+          cx={cx} cy={cy} r={r + 4.5}
+          fill="none" stroke="#ffd700" strokeWidth={2.2} opacity={0.95}
+        />
+      )}
+      {canBonus && (
+        <circle
+          cx={cx} cy={cy} r={r + 5.5}
+          fill="none" stroke="#00e5ff" strokeWidth={2.8} opacity={0.95}
+        >
+          <animate attributeName="r" values={`${r + 3};${r + 8};${r + 3}`} dur="0.9s" repeatCount="indefinite" />
         </circle>
       )}
       <circle
-        cx={cx}
-        cy={cy}
-        r={r}
+        cx={cx} cy={cy} r={r}
         fill={`url(#token-${p.color})`}
-        stroke={canMove ? '#ffd700' : 'rgba(0,0,0,0.65)'}
-        strokeWidth={canMove ? 3 : 1.5}
+        stroke={canBonus ? '#00e5ff' : canMove ? '#ffd700' : 'rgba(0,0,0,0.65)'}
+        strokeWidth={canBonus ? 3 : canMove ? 2.5 : 1.3}
         filter="url(#tokenShadow)"
-        style={{ cursor: canMove ? 'pointer' : 'default', transition: 'r 0.15s ease' }}
-        onClick={(e) => handleTokenClick(e, t.id, canMove)}
+        style={{ cursor: canMove || canBonus ? 'pointer' : 'default' }}
+        onClick={() => {
+          if (canBonus) return takeBonusStep(t.id);
+          if (canMove) return move(t.id);
+        }}
       />
     </g>
   );
@@ -292,7 +251,14 @@ export function Board() {
             </feMerge>
           </filter>
           <filter id="tokenShadow" x="-40%" y="-40%" width="180%" height="180%">
-            <feDropShadow dx="0" dy="2.5" stdDeviation="2.5" floodColor="#000" floodOpacity="0.55" />
+            <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000" floodOpacity="0.55" />
+          </filter>
+          <filter id="trailGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
           </filter>
         </defs>
 
@@ -345,28 +311,42 @@ export function Board() {
           </g>
         ))}
 
-        <polygon points={`${6*CELL},${6*CELL} ${9*CELL},${6*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-red)`} />
-        <polygon points={`${9*CELL},${6*CELL} ${9*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-green)`} />
-        <polygon points={`${9*CELL},${9*CELL} ${6*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-yellow)`} />
-        <polygon points={`${6*CELL},${9*CELL} ${6*CELL},${6*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-blue)`} />
+        {/* Center triangles matching home columns: Left Red, Top Green, Right Yellow, Bottom Blue */}
+        <polygon points={`${6*CELL},${6*CELL} ${6*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-red)`} />
+        <polygon points={`${6*CELL},${6*CELL} ${9*CELL},${6*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-green)`} />
+        <polygon points={`${9*CELL},${6*CELL} ${9*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-yellow)`} />
+        <polygon points={`${6*CELL},${9*CELL} ${9*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-blue)`} />
 
-        {/* Base Tokens — click sends exact t.id */}
+        {/* Base Tokens — miniaturized */}
         {state.players.map(p => {
-          const y = YARDS[p.color];
-          if (!y) return null;
+          if (!YARDS[p.color]) return null;
           const baseTokens = p.tokens.filter(t => t.pos.zone === 'base');
           return (
             <g key={`base-${p.id}`}>
-              {baseTokens.map((t) => {
-                const pos = baseSlotPos(p, t.id);
+              {baseTokens.map(t => {
+                const pos = baseSlotPos(p.color, t.id);
                 const canMove = myTurn && p.id === playerId && legalMoves.some(m => m.tokenId === t.id);
-                return renderSingleToken(p, t, pos.cx, pos.cy, canMove ? 15 : 13, canMove, `${p.id}-base-${t.id}`);
+                const canBonus = myBonusPending && bonusOptions.some(m => m.tokenId === t.id);
+                return renderToken(p, t, pos.cx, pos.cy, canMove || canBonus ? 11.5 : 10, canMove, canBonus, `${p.id}-base-${t.id}`, true);
               })}
             </g>
           );
         })}
 
-        {/* Track & Home tokens grouped for stacking */}
+        {/* Home tokens */}
+        {state.players.map(p => {
+          const homeTokens = p.tokens.filter(t => t.pos.zone === 'home');
+          return (
+            <g key={`home-${p.id}`}>
+              {homeTokens.map(t => {
+                const pos = homeSlotPos(p.color, t.id);
+                return renderToken(p, t, pos.cx, pos.cy, 7.5, false, false, `${p.id}-home-${t.id}`, false);
+              })}
+            </g>
+          );
+        })}
+
+        {/* Track & Home column tokens grouped */}
         {Object.entries(cellGroups).map(([key, group]) => {
           const first = group[0];
           const center = posToPoint(first.token.pos, first.player.color, first.token.id);
@@ -375,28 +355,21 @@ export function Board() {
           if (total === 1) {
             const { player: p, token: t } = first;
             const canMove = myTurn && p.id === playerId && legalMoves.some(m => m.tokenId === t.id);
-            return renderSingleToken(p, t, center.cx, center.cy, canMove ? 15 : 13, canMove, `${p.id}-${t.id}`);
+            const canBonus = myBonusPending && bonusOptions.some(m => m.tokenId === t.id);
+            return renderToken(p, t, center.cx, center.cy, canMove || canBonus ? 11.5 : 10, canMove, canBonus, `${p.id}-${t.id}`, true);
           }
 
           return (
             <g key={`stack-${key}`}>
               {group.map(({ player: p, token: t }, i) => {
-                const { dx, dy, r } = stackOffset(i, total);
+                const { dx, dy, r } = sharedOffset(i, total);
                 const canMove = myTurn && p.id === playerId && legalMoves.some(m => m.tokenId === t.id);
-                return renderSingleToken(
-                  p,
-                  t,
-                  center.cx + dx,
-                  center.cy + dy,
-                  canMove ? r + 1.5 : r,
-                  canMove,
-                  `${p.id}-${t.id}`,
-                  false
-                );
+                const canBonus = myBonusPending && bonusOptions.some(m => m.tokenId === t.id);
+                return renderToken(p, t, center.cx + dx, center.cy + dy, canBonus ? r + 1.5 : r, canMove, canBonus, `${p.id}-${t.id}`, false);
               })}
-              <g transform={`translate(${center.cx + 13}, ${center.cy - 12})`}>
-                <circle r={8} fill="#1a1a2e" stroke="#ffd700" strokeWidth={1.6} />
-                <text textAnchor="middle" dy="3.5" fontSize="10" fontWeight="bold" fill="#ffd700">
+              <g transform={`translate(${center.cx + 11}, ${center.cy - 10})`}>
+                <circle r={7} fill="#1a1a2e" stroke="#ffd700" strokeWidth={1.5} />
+                <text textAnchor="middle" dy="3" fontSize="9" fontWeight="bold" fill="#ffd700">
                   {total}
                 </text>
               </g>
@@ -404,23 +377,44 @@ export function Board() {
           );
         })}
 
-        {ghost && ghost.cx !== undefined && (
-          <g style={{ pointerEvents: 'none' }}>
-            <circle cx={ghost.cx} cy={ghost.cy + 5} r={13 - (ghost.bounce || 0) * 3} fill="rgba(0,0,0,0.35)" />
-            <circle
-              cx={ghost.cx}
-              cy={ghost.cy}
-              r={13 + (ghost.bounce || 0) * 1.8}
-              fill={`url(#token-${ghost.color})`}
-              stroke="#fff"
-              strokeWidth={2.4}
-              filter="url(#tokenShadow)"
-            />
+        {/* Shooting-star trail + arrival flash */}
+        {trail && (
+          <g key={trail.key} style={{ pointerEvents: 'none' }}>
+            <path
+              d={trail.d}
+              fill="none"
+              stroke={trail.color}
+              strokeWidth={10}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={0.85}
+              filter="url(#trailGlow)"
+            >
+              <animate attributeName="opacity" from="0.9" to="0" dur="1.05s" fill="freeze" />
+            </path>
+            <path
+              d={trail.d}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={3}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={0.95}
+            >
+              <animate attributeName="opacity" from="0.95" to="0" dur="0.75s" fill="freeze" />
+            </path>
+
+            <circle cx={trail.end.cx} cy={trail.end.cy} r={8} fill="none" stroke="#fff" strokeWidth={2.6}>
+              <animate attributeName="r" from="8" to="26" dur="0.55s" begin="0.25s" fill="freeze" />
+              <animate attributeName="opacity" from="0.95" to="0" dur="0.55s" begin="0.25s" fill="freeze" />
+            </circle>
+            <circle cx={trail.end.cx} cy={trail.end.cy} r={8} fill="none" stroke={trail.color} strokeWidth={4.5}>
+              <animate attributeName="r" from="8" to="32" dur="0.7s" begin="0.25s" fill="freeze" />
+              <animate attributeName="opacity" from="0.85" to="0" dur="0.7s" begin="0.25s" fill="freeze" />
+            </circle>
           </g>
         )}
       </svg>
     </div>
   );
 }
-
-// test

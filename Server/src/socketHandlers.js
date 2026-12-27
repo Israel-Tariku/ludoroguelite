@@ -1,6 +1,13 @@
 // Server/src/socketHandlers.js — event wiring
 import { createRoom, joinRoom, startGame, getRoom } from './rooms.js';
-import { rollDice, moveToken, resolveCardOffer } from './game/engine.js';
+import {
+  rollDice,
+  chooseRoll,
+  moveToken,
+  applyBonusStep,
+  resolveCardOffer,
+  resolveCardTarget,
+} from './game/engine.js';
 
 export function attachSocketHandlers(io, socket) {
   socket.on('room:create', ({ name, character }, ack) => {
@@ -33,39 +40,83 @@ export function attachSocketHandlers(io, socket) {
     const room = getRoom(code);
     if (!room?.state) return;
     const result = rollDice(room.state, playerId);
-    if (result.error) return socket.emit('error', result.error);
+    if (result.error) {
+      socket.emit('game:state', room.state);
+      return socket.emit('error', result.error);
+    }
+
+    if (result.rollChoice) {
+      io.to(code).emit('turn:rollChoice', {
+        playerId,
+        diceA: result.rollChoice.diceA,
+        diceB: result.rollChoice.diceB,
+      });
+      return;
+    }
 
     io.to(code).emit('turn:rolled', {
       playerId,
       rolled: result.rolled,
-      legalMoves: result.moves || (result.autoMove ? [result.autoMove] : []),
-      autoMoveTokenId: result.autoMove?.tokenId ?? null,
+      legalMoves: result.moves || [],
+      forfeit: result.forfeit || false,
+      noMoves: result.noMoves || false,
+      skipped: result.skipped || false,
+      bonusRoll: result.bonusRoll || false,
+      nextPlayerId: result.nextPlayerId,
+    });
+    if (result.gameOver) io.to(code).emit('game:over', result.gameOver);
+    io.to(code).emit('game:state', room.state);
+  });
+
+  socket.on('roll:choose', ({ code, playerId, chosen }) => {
+    const room = getRoom(code);
+    if (!room?.state) return;
+    const result = chooseRoll(room.state, playerId, chosen);
+    if (result.error) {
+      socket.emit('game:state', room.state);
+      return socket.emit('error', result.error);
+    }
+
+    io.to(code).emit('turn:rolled', {
+      playerId,
+      rolled: result.rolled,
+      legalMoves: result.moves || [],
       forfeit: result.forfeit || false,
       noMoves: result.noMoves || false,
       bonusRoll: result.bonusRoll || false,
       nextPlayerId: result.nextPlayerId,
     });
+    if (result.gameOver) io.to(code).emit('game:over', result.gameOver);
     io.to(code).emit('game:state', room.state);
   });
 
   socket.on('turn:move', ({ code, playerId, tokenId }) => {
     const room = getRoom(code);
     if (!room?.state) return;
-
     const result = moveToken(room.state, playerId, tokenId);
     if (result.error) {
-      // If duplicate/invalid move arrives, resync client state instead of leaving it stuck
       socket.emit('game:state', room.state);
       return socket.emit('error', result.error);
     }
 
     io.to(code).emit('turn:moved', result.moved);
-    if (result.cardOffer) {
-      io.to(code).emit('card:offer', result.cardOffer);
+    if (result.cardOffer) io.to(code).emit('card:offer', result.cardOffer);
+    if (result.bonusPending) io.to(code).emit('bonus:pending', result.bonusPending);
+    if (result.gameOver) io.to(code).emit('game:over', result.gameOver);
+    io.to(code).emit('game:state', room.state);
+  });
+
+  socket.on('bonus:step', ({ code, playerId, tokenId }) => {
+    const room = getRoom(code);
+    if (!room?.state) return;
+    const result = applyBonusStep(room.state, playerId, tokenId);
+    if (result.error) {
+      socket.emit('game:state', room.state);
+      return socket.emit('error', result.error);
     }
-    if (result.gameOver) {
-      io.to(code).emit('game:over', result.gameOver);
-    }
+
+    io.to(code).emit('turn:moved', result.moved);
+    if (result.gameOver) io.to(code).emit('game:over', result.gameOver);
     io.to(code).emit('game:state', room.state);
   });
 
@@ -73,6 +124,25 @@ export function attachSocketHandlers(io, socket) {
     const room = getRoom(code);
     if (!room?.state) return;
     const result = resolveCardOffer(room.state, playerId, cardId);
+    if (result.error) {
+      socket.emit('game:state', room.state);
+      return socket.emit('error', result.error);
+    }
+
+    if (result.pendingTarget) {
+      io.to(code).emit('card:targetRequest', result.pendingTarget);
+      return;
+    }
+
+    io.to(code).emit('card:resolved', result.resolved);
+    if (result.gameOver) io.to(code).emit('game:over', result.gameOver);
+    io.to(code).emit('game:state', room.state);
+  });
+
+  socket.on('card:target', ({ code, playerId, targetId }) => {
+    const room = getRoom(code);
+    if (!room?.state) return;
+    const result = resolveCardTarget(room.state, playerId, targetId);
     if (result.error) {
       socket.emit('game:state', room.state);
       return socket.emit('error', result.error);

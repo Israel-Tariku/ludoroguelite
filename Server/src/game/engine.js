@@ -1,7 +1,8 @@
-// Server/src/game/engine.js — authoritative turn state machine
-import { STAR_CELLS } from '../../../shared/constants.js';
-import { getLegalMoves, getCapturesAt } from './moves.js';
+// Server/src/game/engine.js — bonus roll on capture + strict home entry
+import { STAR_CELLS, START_CELL, TRACK_LENGTH } from '../../../shared/constants.js';
+import { getLegalMoves, getBonusMoves, getCapturesAt } from './moves.js';
 import { drawThreeCards, applyCardEffect } from './cards.js';
+import { isHome, stepsTraveled } from './board.js';
 
 const COLOR_ORDER_2 = ['red', 'yellow'];
 const COLOR_ORDER_3 = ['red', 'green', 'blue'];
@@ -32,49 +33,86 @@ export function createGameState(players) {
       currentPlayerId: players[0].id,
       diceValue: null,
       sixStreak: 0,
-      mustMoveTokenId: null,
     },
     cardOffer: null,
+    pendingTarget: null,
+    pendingRollChoice: null,
+    pendingBonusStep: null,
     ruleBreaks: [],
     winnerId: null,
   };
 }
 
-function moveKey(move) {
-  const p = move.to;
-  if (p.zone === 'track') return `track:${p.index}`;
-  if (p.zone === 'home_column') return `home_col:${p.index}`;
-  if (p.zone === 'home') return 'home';
-  return JSON.stringify(p);
-}
-
 export function rollDice(state, playerId) {
   if (state.winnerId) return { error: 'GAME_OVER' };
   if (state.cardOffer) return { error: 'CARD_OFFER_PENDING' };
+  if (state.pendingTarget) return { error: 'TARGET_PENDING' };
+  if (state.pendingRollChoice) return { error: 'ROLL_CHOICE_PENDING' };
+  if (state.pendingBonusStep) return { error: 'BONUS_STEP_PENDING' };
   if (state.turn.currentPlayerId !== playerId) return { error: 'NOT_YOUR_TURN' };
   if (state.turn.diceValue !== null) return { error: 'ALREADY_ROLLED' };
 
   const player = state.players.find(p => p.id === playerId);
+
+  for (const t of player.tokens) {
+    t.buffs = t.buffs.filter(b => b.type !== 'bonus_steps' || b.consumed);
+  }
+
   let value = 1 + Math.floor(Math.random() * 6);
+
+  const skipEff = player.activeEffects.find(e => e.type === 'skip_next_roll_unless_six' && !e.consumed);
+  if (skipEff) {
+    skipEff.consumed = true;
+    if (value !== 6) {
+      state.turn.diceValue = null;
+      return { rolled: value, noMoves: true, skipped: true, ...endTurn(state) };
+    }
+  }
+
+  const forceSix = player.activeEffects.find(e => e.type === 'force_next_roll' && !e.consumed);
+  if (forceSix) {
+    value = forceSix.value;
+    forceSix.consumed = true;
+  }
 
   value = applyRollModifiers(state, player, value);
 
-  state.turn.diceValue = value;
-  state.turn.mustMoveTokenId = null;
-
-  if (value === 6) {
-    state.turn.sixStreak += 1;
-  } else {
-    state.turn.sixStreak = 0;
+  const rollTwiceEffect = player.activeEffects.find(e => e.type === 'roll_twice' && !e.consumed);
+  if (rollTwiceEffect) {
+    rollTwiceEffect.consumed = true;
+    const diceA = value;
+    const diceB = 1 + Math.floor(Math.random() * 6);
+    state.pendingRollChoice = { playerId, diceA, diceB };
+    return { rolled: diceA, rollChoice: { diceA, diceB } };
   }
 
-  const inverted = state.ruleBreaks.some(rb => rb.type === 'invert_six_forfeit' && rb.expires !== 'used');
-  const forfeitAt = inverted ? 2 : 3;
+  return finalizeRoll(state, playerId, value);
+}
+
+export function chooseRoll(state, playerId, chosen) {
+  if (!state.pendingRollChoice || state.pendingRollChoice.playerId !== playerId) {
+    return { error: 'NO_ROLL_CHOICE' };
+  }
+  const { diceA, diceB } = state.pendingRollChoice;
+  if (chosen !== 'a' && chosen !== 'b') return { error: 'INVALID_CHOICE' };
+  const value = chosen === 'a' ? diceA : diceB;
+  state.pendingRollChoice = null;
+  return finalizeRoll(state, playerId, value);
+}
+
+function finalizeRoll(state, playerId, value) {
+  state.turn.diceValue = value;
+  state.turn.sixStreak = value === 6 ? state.turn.sixStreak + 1 : 0;
+
+  const invertedGlobal = state.ruleBreaks.some(rb => rb.type === 'invert_six_forfeit' && rb.global);
+  const invertedTarget = state.ruleBreaks.some(
+    rb => rb.type === 'invert_six_forfeit' && rb.targetPlayerId === playerId
+  );
+  const forfeitAt = invertedGlobal || invertedTarget ? 2 : 3;
 
   if (state.turn.sixStreak >= forfeitAt) {
     state.turn.sixStreak = 0;
     state.turn.diceValue = null;
-    state.turn.mustMoveTokenId = null;
     return { rolled: value, forfeit: true, ...endTurn(state) };
   }
 
@@ -84,23 +122,18 @@ export function rollDice(state, playerId) {
     return { rolled: value, noMoves: true, ...endTurn(state) };
   }
 
-  // ALWAYS let the player choose when launching from base (from.zone === 'base')
-  const hasBaseLaunch = moves.some(m => m.from.zone === 'base');
-
-  if (!hasBaseLaunch) {
-    const distinctDestinations = new Set(moves.map(moveKey));
-    if (distinctDestinations.size === 1) {
-      const chosen = moves[0];
-      state.turn.mustMoveTokenId = chosen.tokenId;
-      return { rolled: value, autoMove: chosen };
-    }
-  }
-
   return { rolled: value, moves };
 }
 
 function applyRollModifiers(state, player, value) {
   let v = value;
+
+  for (const eff of player.activeEffects) {
+    if (eff.type === 'permanent_move_delta' && !eff.consumed) {
+      eff.consumed = true;
+    }
+  }
+
   for (const eff of player.activeEffects) {
     if (eff.consumed) continue;
     if (eff.type === 'min_next_roll') {
@@ -109,14 +142,23 @@ function applyRollModifiers(state, player, value) {
     } else if (eff.type === 'next_roll_delta') {
       v = Math.max(eff.min || 1, v + eff.value);
       eff.consumed = true;
+    } else if (eff.type === 'nullify_next_six' && value === 6) {
+      v = 1 + Math.floor(Math.random() * 6);
+      eff.consumed = true;
+    } else if (eff.type === 'gamblers_pact' && eff.rollsLeft > 0) {
+      v = Math.random() < 0.5 ? v * 2 : 0;
+      eff.rollsLeft -= 1;
     }
   }
-  return v;
+  return Math.max(0, Math.min(12, v));
 }
 
 export function moveToken(state, playerId, tokenId) {
   if (state.winnerId) return { error: 'GAME_OVER' };
   if (state.cardOffer) return { error: 'CARD_OFFER_PENDING' };
+  if (state.pendingTarget) return { error: 'TARGET_PENDING' };
+  if (state.pendingRollChoice) return { error: 'ROLL_CHOICE_PENDING' };
+  if (state.pendingBonusStep) return { error: 'BONUS_STEP_PENDING' };
   if (state.turn.currentPlayerId !== playerId) return { error: 'NOT_YOUR_TURN' };
   if (state.turn.diceValue === null) return { error: 'NO_ROLL' };
 
@@ -129,21 +171,80 @@ export function moveToken(state, playerId, tokenId) {
   const fromPos = { ...token.pos };
   const rolledValue = state.turn.diceValue;
 
-  state.turn.mustMoveTokenId = null;
-  token.pos = legal.to;
+  let finalPos = { ...legal.to };
 
-  const captures = getCapturesAt(state, playerId, token.pos);
-  for (const cap of captures) {
-    const victim = state.players.find(p => p.id === cap.playerId);
-    const vToken = victim.tokens.find(t => t.id === cap.tokenId);
-    vToken.pos = { zone: 'base' };
+  const magnet = player.activeEffects.find(e => e.type === 'snap_to_star_within' && !e.consumed);
+  if (magnet && finalPos.zone === 'track') {
+    let bestStar = null;
+    let bestDist = 999;
+    for (const sIdx of STAR_CELLS) {
+      if (token.usedStars.includes(sIdx)) continue;
+      const dist = (sIdx - finalPos.index + TRACK_LENGTH) % TRACK_LENGTH;
+      if (dist <= magnet.value && dist > 0 && dist < bestDist) {
+        bestDist = dist;
+        bestStar = sIdx;
+      }
+    }
+    if (bestStar !== null) {
+      finalPos = { zone: 'track', index: bestStar };
+      magnet.consumed = true;
+    }
   }
 
-  const starIndex = STAR_CELLS.indexOf(token.pos.index);
-  const canTrigger =
-    token.pos.zone === 'track' &&
-    starIndex !== -1 &&
-    !token.usedStars.includes(starIndex);
+  token.pos = finalPos;
+  const reachedHome = finalPos.zone === 'home';
+
+  const captures = getCapturesAt(state, playerId, token.pos);
+  const capturesNoBase = state.ruleBreaks.some(rb => rb.type === 'captures_no_base');
+  let actualKnockouts = 0;
+
+  for (const cap of captures) {
+    const victim = state.players.find(p => p.id === cap.playerId);
+    if (!victim) continue;
+    if (hasTruceBetween(player, victim)) {
+      consumeTruceBetween(player, victim);
+      continue;
+    }
+    if (consumeIgnoreCapture(victim)) continue;
+
+    const vToken = victim.tokens.find(t => t.id === cap.tokenId);
+    if (!vToken) continue;
+    if (capturesNoBase) continue;
+
+    const escapeBuff = vToken.buffs.find(b => b.type === 'escape_capture_steps' && !b.consumed);
+    if (escapeBuff) {
+      escapeBuff.consumed = true;
+      const cur = stepsTraveled(vToken, victim.color);
+      const target = Math.min(57, cur + escapeBuff.value);
+      if (target >= 57) {
+        vToken.pos = { zone: 'home' };
+      } else if (target >= 51) {
+        vToken.pos = { zone: 'home_column', index: target - 51 };
+      } else {
+        vToken.pos = { zone: 'track', index: (START_CELL[victim.color] + target) % TRACK_LENGTH };
+      }
+      continue;
+    }
+
+    const crownEff = victim.activeEffects.find(e => e.type === 'stealable_by_capture');
+    if (crownEff) {
+      victim.activeEffects = victim.activeEffects.filter(
+        e => e !== crownEff && !(e.type === 'permanent_move_delta' && e.value === 2)
+      );
+      player.activeEffects.push({ type: 'stealable_by_capture', cardId: 'cursed_crown' });
+    }
+
+    vToken.pos = { zone: 'base' };
+    actualKnockouts += 1;
+  }
+
+  if (actualKnockouts > 0) {
+    const markBuff = token.buffs.find(b => b.type === 'mark_enemy_token' && !b.consumed);
+    if (markBuff) {
+      markBuff.consumed = true;
+      player.activeEffects.push({ type: 'next_roll_delta', value: markBuff.capture_bonus || 2, min: 1, consumed: false });
+    }
+  }
 
   const movedPayload = {
     playerId,
@@ -153,6 +254,13 @@ export function moveToken(state, playerId, tokenId) {
     rolled: rolledValue,
     captures,
   };
+
+  const starIndex = STAR_CELLS.indexOf(token.pos.index);
+  const canTrigger =
+    token.pos.zone === 'track' &&
+    starIndex !== -1 &&
+    !token.usedStars.includes(starIndex) &&
+    !isStarBlocked(player);
 
   if (canTrigger) {
     state.cardOffer = {
@@ -164,10 +272,59 @@ export function moveToken(state, playerId, tokenId) {
     return { moved: movedPayload, cardOffer: state.cardOffer };
   }
 
+  const bonusMoves = getBonusMoves(state, playerId);
+  if (bonusMoves.length > 0) {
+    state.pendingBonusStep = { playerId, options: bonusMoves };
+    return {
+      moved: movedPayload,
+      bonusPending: { playerId, options: bonusMoves },
+    };
+  }
+
   return {
     moved: movedPayload,
-    ...checkHomeAndEndTurn(state, playerId, rolledValue),
+    ...checkHomeAndEndTurn(state, playerId, rolledValue, reachedHome, actualKnockouts > 0),
   };
+}
+
+export function applyBonusStep(state, playerId, tokenId) {
+  if (!state.pendingBonusStep || state.pendingBonusStep.playerId !== playerId) {
+    return { error: 'NO_BONUS_PENDING' };
+  }
+  const options = state.pendingBonusStep.options || [];
+  const legal = options.find(m => m.tokenId === tokenId);
+  if (!legal) return { error: 'ILLEGAL_BONUS_MOVE' };
+
+  const player = state.players.find(p => p.id === playerId);
+  const token = player.tokens.find(t => t.id === tokenId);
+  if (!token) return { error: 'NO_TOKEN' };
+
+  const fromPos = { ...token.pos };
+  const bonusBuff = token.buffs.find(b => b.type === 'bonus_steps' && !b.consumed);
+  if (bonusBuff) bonusBuff.consumed = true;
+
+  token.pos = { ...legal.to };
+  state.pendingBonusStep = null;
+
+  const captures = getCapturesAt(state, playerId, token.pos);
+  for (const cap of captures) {
+    const victim = state.players.find(p => p.id === cap.playerId);
+    const vToken = victim?.tokens.find(t => t.id === cap.tokenId);
+    if (vToken) vToken.pos = { zone: 'base' };
+  }
+
+  const movedPayload = {
+    playerId,
+    tokenId,
+    from: fromPos,
+    to: token.pos,
+    rolled: bonusBuff?.value || 0,
+    captures,
+    isBonus: true,
+  };
+
+  const reachedHome = token.pos.zone === 'home';
+  return { moved: movedPayload, ...checkHomeAndEndTurn(state, playerId, 0, reachedHome, captures.length > 0) };
 }
 
 export function resolveCardOffer(state, playerId, cardId) {
@@ -179,37 +336,133 @@ export function resolveCardOffer(state, playerId, cardId) {
 
   const player = state.players.find(p => p.id === playerId);
   const token = player.tokens.find(t => t.id === offer.tokenId);
-
-  if (!token.usedStars.includes(offer.starIndex)) {
+  if (token && !token.usedStars.includes(offer.starIndex)) {
     token.usedStars.push(offer.starIndex);
   }
 
-  let applied = null;
-  if (cardId !== null) {
-    const card = offer.cards.find(c => c.id === cardId);
-    applyCardEffect(state, playerId, offer.tokenId, card);
-    applied = card;
+  if (cardId === null) {
+    state.cardOffer = null;
+    return {
+      resolved: { playerId, cardId: null, card: null },
+      ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
+    };
   }
 
+  const card = offer.cards.find(c => c.id === cardId);
+  const targetReq = cardTargetRequirement(card);
   state.cardOffer = null;
-  const rolledValue = state.turn.diceValue;
+
+  if (targetReq) {
+    const options =
+      targetReq === 'opponent'
+        ? state.players.filter(p => p.id !== playerId).map(p => ({ id: p.id, name: p.name, color: p.color }))
+        : getOpponentTokenOptions(state, playerId);
+    state.pendingTarget = {
+      playerId,
+      tokenId: offer.tokenId,
+      cardId: card.id,
+      card,
+      targetType: targetReq,
+      options,
+    };
+    return {
+      resolved: { playerId, cardId: card, needsTarget: targetReq },
+      pendingTarget: state.pendingTarget,
+    };
+  }
+
+  applyCardEffect(state, playerId, offer.tokenId, card);
+  state.ruleBreaks = state.ruleBreaks.filter(rb => rb.expires !== 'one_round');
+
   return {
-    resolved: { playerId, cardId, card: applied },
-    ...checkHomeAndEndTurn(state, playerId, rolledValue),
+    resolved: { playerId, cardId, card },
+    ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
   };
 }
 
-function checkHomeAndEndTurn(state, playerId, rolledValue) {
+export function resolveCardTarget(state, playerId, targetId) {
+  if (!state.pendingTarget || state.pendingTarget.playerId !== playerId) {
+    return { error: 'NO_TARGET_PENDING' };
+  }
+  const pt = state.pendingTarget;
+  const valid = pt.options.some(o => o.id === targetId);
+  if (!valid) return { error: 'INVALID_TARGET' };
+
+  state.pendingTarget = null;
+  applyCardEffect(state, playerId, pt.tokenId, pt.card, { targetId });
+  state.ruleBreaks = state.ruleBreaks.filter(rb => rb.expires !== 'one_round');
+
+  return {
+    resolved: { playerId, cardId: pt.cardId, card: pt.card, targetId },
+    ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
+  };
+}
+
+function cardTargetRequirement(card) {
+  if (['heavy_feet', 'six_lock', 'truce', 'shared_fortune', 'streak_curse', 'star_blind', 'bounce_back', 'swap_closest', 'tax_collector'].includes(card.id)) {
+    return 'opponent';
+  }
+  if (card.id === 'double_or_nothing') return 'opponent_token';
+  return null;
+}
+
+function getOpponentTokenOptions(state, playerId) {
+  const opts = [];
+  for (const p of state.players) {
+    if (p.id === playerId) continue;
+    for (const t of p.tokens) {
+      if (t.pos.zone === 'home' || t.pos.zone === 'base') continue;
+      opts.push({
+        id: `${p.id}:${t.id}`,
+        playerId: p.id,
+        playerName: p.name,
+        tokenId: t.id,
+        label: `${p.name} token ${t.id + 1}`,
+      });
+    }
+  }
+  return opts;
+}
+
+function consumeIgnoreCapture(player) {
+  for (const t of player.tokens) {
+    const b = t.buffs.find(b => b.type === 'ignore_capture_once' && !b.consumed);
+    if (b) {
+      b.consumed = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasTruceBetween(a, b) {
+  const ea = a.activeEffects.find(e => e.type === 'truce_with' && e.targetId === b.id && !e.consumed);
+  const eb = b.activeEffects.find(e => e.type === 'truce_with' && e.targetId === a.id && !e.consumed);
+  return !!(ea && eb);
+}
+
+function consumeTruceBetween(a, b) {
+  const ea = a.activeEffects.find(e => e.type === 'truce_with' && e.targetId === b.id && !e.consumed);
+  const eb = b.activeEffects.find(e => e.type === 'truce_with' && e.targetId === a.id && !e.consumed);
+  if (ea) ea.consumed = true;
+  if (eb) eb.consumed = true;
+}
+
+function isStarBlocked(player) {
+  return player.activeEffects.some(e => e.type === 'block_star_triggers' && (e.lapsLeft ?? 1) > 0);
+}
+
+function checkHomeAndEndTurn(state, playerId, rolledValue, reachedHome = false, capturedEnemy = false) {
   const player = state.players.find(p => p.id === playerId);
   if (player.tokens.every(t => t.pos.zone === 'home')) {
     state.winnerId = playerId;
     state.phase = 'GAME_OVER';
-    return { gameOver: { winnerId: playerId } };
+    return { gameOver: { winnerId: playerId, winnerName: player.name } };
   }
 
-  if (rolledValue === 6) {
+  // Bonus roll on 6, entering home, or knocking out an opponent's token
+  if (rolledValue === 6 || reachedHome || capturedEnemy) {
     state.turn.diceValue = null;
-    state.turn.mustMoveTokenId = null;
     return { nextPlayerId: playerId, bonusRoll: true };
   }
 
@@ -218,7 +471,6 @@ function checkHomeAndEndTurn(state, playerId, rolledValue) {
 
 function endTurn(state) {
   state.turn.diceValue = null;
-  state.turn.mustMoveTokenId = null;
   state.turn.sixStreak = 0;
   const idx = state.players.findIndex(p => p.id === state.turn.currentPlayerId);
   state.turn.currentPlayerId = state.players[(idx + 1) % state.players.length].id;
