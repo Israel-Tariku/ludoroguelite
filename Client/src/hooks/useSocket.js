@@ -23,6 +23,7 @@ export function useSocket() {
     socket.on('error', (msg) => store.setError(msg));
 
     store.setSocket(socket);
+    socket.on('connect', () => useGameStore.getState().rejoin());
     return () => socket.disconnect();
   }, []);
 }

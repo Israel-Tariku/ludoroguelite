@@ -1,6 +1,10 @@
 // Client/src/store/gameStore.js — Zustand store
 import { create } from 'zustand';
 
+// per-tab, so a refresh keeps your seat
+const saveSession = ({ code, playerId }) =>
+  sessionStorage.setItem('ludo-session', JSON.stringify({ code, playerId }));
+
 export const useGameStore = create((set, get) => ({
   socket: null,
   roomCode: null,
@@ -21,7 +25,30 @@ export const useGameStore = create((set, get) => ({
   setSocket: (socket) => set({ socket }),
   setError: (error) => set({ error }),
 
-  setState: (state) => set({ state }),
+  // the server state is the source of truth for popups, so a missed event can't strand them
+  setState: (state) =>
+    set({
+      state,
+      cardOffer: state.cardOffer,
+      pendingTarget: state.pendingTarget,
+      rollChoice: state.pendingRollChoice,
+      bonusPending: state.pendingBonusStep,
+    }),
+  rejoin: () => {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem('ludo-session')); } catch { /* ignore */ }
+    const code = get().roomCode || saved?.code;
+    const playerId = get().playerId || saved?.playerId;
+    if (!code || !playerId) return;
+    get().socket.emit('room:rejoin', { code, playerId }, (res) => {
+      if (res.error) {
+        sessionStorage.removeItem('ludo-session');
+        set({ roomCode: null, playerId: null, players: [], state: null, error: res.error });
+        return;
+      }
+      set({ roomCode: res.code, playerId: res.playerId, players: res.players });
+    });
+  },
   setPlayers: (players) => set({ players }),
 
   onRolled: (payload) =>
@@ -52,12 +79,14 @@ export const useGameStore = create((set, get) => ({
 
   createRoom: (name, character) => {
     get().socket.emit('room:create', { name, character }, (res) => {
+      saveSession(res);
       set({ roomCode: res.code, playerId: res.playerId, players: res.players });
     });
   },
   joinRoom: (code, name, character) => {
     get().socket.emit('room:join', { code, name, character }, (res) => {
       if (res.error) return set({ error: res.error });
+      saveSession(res);
       set({ roomCode: res.code, playerId: res.playerId, players: res.players });
     });
   },

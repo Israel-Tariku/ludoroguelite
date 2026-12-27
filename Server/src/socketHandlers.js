@@ -7,6 +7,7 @@ import {
   applyBonusStep,
   resolveCardOffer,
   resolveCardTarget,
+  getLegalMoves,
 } from './game/engine.js';
 
 export function attachSocketHandlers(io, socket) {
@@ -27,6 +28,31 @@ export function attachSocketHandlers(io, socket) {
     socket.join(code);
     io.to(code).emit('room:players', room.players);
     ack?.({ code, playerId: player.id, players: room.players });
+  });
+
+  socket.on('room:rejoin', ({ code, playerId } = {}, ack) => {
+    const room = getRoom(code);
+    const player = room?.players.find(p => p.id === playerId);
+    if (!player) return ack?.({ error: 'ROOM_NOT_FOUND' });
+    player.socketId = socket.id;
+    socket.join(code);
+    ack?.({ code, playerId, players: room.players });
+
+    const s = room.state;
+    if (!s) return;
+    socket.emit('game:state', s);
+    const { currentPlayerId, diceValue } = s.turn;
+    if (diceValue !== null && !s.cardOffer && !s.pendingTarget && !s.pendingBonusStep) {
+      socket.emit('turn:rolled', {
+        playerId: currentPlayerId,
+        rolled: diceValue,
+        legalMoves: getLegalMoves(s, currentPlayerId, diceValue),
+      });
+    }
+    if (s.winnerId) {
+      const winner = room.players.find(p => p.id === s.winnerId);
+      socket.emit('game:over', { winnerId: s.winnerId, winnerName: winner?.name });
+    }
   });
 
   socket.on('game:start', ({ code }, ack) => {

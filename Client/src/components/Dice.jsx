@@ -16,7 +16,11 @@ export function Dice({ value, onRoll, disabled }) {
   const setDiceSettled = useGameStore(s => s.setDiceSettled);
 
   useEffect(() => {
-    if (!value) return;
+    if (!value) {
+      // value can be cleared mid-spin (fast token tap): never stay "Rolling"
+      setRolling(false);
+      return;
+    }
     setRolling(true);
     let ticks = 0;
     const maxTicks = 8; // 8 * 55ms = 440ms spin

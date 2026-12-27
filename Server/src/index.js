@@ -16,5 +16,5 @@ const io = new Server(server, {
 
 io.on('connection', socket => attachSocketHandlers(io, socket));
 
-const PORT = process.env.PORT || 4000;
-server.listen(PORT, () => console.log(`Ludo server on :${PORT}`));
+const PORT = process.env.PORT || process.env.SERVER_PORT || 4000;
+server.listen(PORT, '0.0.0.0', () => console.log(`Ludo server on :${PORT}`));

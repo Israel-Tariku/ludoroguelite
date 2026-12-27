@@ -1,0 +1,154 @@
+diff --git a/Client/src/components/Dice.jsx b/Client/src/components/Dice.jsx
+index 3e1d95d..eb62682 100644
+--- a/Client/src/components/Dice.jsx
++++ b/Client/src/components/Dice.jsx
+@@ -16,7 +16,11 @@ export function Dice({ value, onRoll, disabled }) {
+   const setDiceSettled = useGameStore(s => s.setDiceSettled);
+ 
+   useEffect(() => {
+-    if (!value) return;
++    if (!value) {
++      // value can be cleared mid-spin (fast token tap): never stay "Rolling"
++      setRolling(false);
++      return;
++    }
+     setRolling(true);
+     let ticks = 0;
+     const maxTicks = 8; // 8 * 55ms = 440ms spin
+diff --git a/Client/src/hooks/useSocket.js b/Client/src/hooks/useSocket.js
+index 009f7e4..f906fc2 100644
+--- a/Client/src/hooks/useSocket.js
++++ b/Client/src/hooks/useSocket.js
+@@ -23,6 +23,7 @@ export function useSocket() {
+     socket.on('error', (msg) => store.setError(msg));
+ 
+     store.setSocket(socket);
++    socket.on('connect', () => useGameStore.getState().rejoin());
+     return () => socket.disconnect();
+   }, []);
+ }
+\ No newline at end of file
+diff --git a/Client/src/store/gameStore.js b/Client/src/store/gameStore.js
+index 0d52db0..e7c2528 100644
+--- a/Client/src/store/gameStore.js
++++ b/Client/src/store/gameStore.js
+@@ -1,6 +1,10 @@
+ // Client/src/store/gameStore.js — Zustand store
+ import { create } from 'zustand';
+ 
++// per-tab, so a refresh keeps your seat
++const saveSession = ({ code, playerId }) =>
++  sessionStorage.setItem('ludo-session', JSON.stringify({ code, playerId }));
++
+ export const useGameStore = create((set, get) => ({
+   socket: null,
+   roomCode: null,
+@@ -21,7 +25,30 @@ export const useGameStore = create((set, get) => ({
+   setSocket: (socket) => set({ socket }),
+   setError: (error) => set({ error }),
+ 
+-  setState: (state) => set({ state }),
++  // the server state is the source of truth for popups, so a missed event can't strand them
++  setState: (state) =>
++    set({
++      state,
++      cardOffer: state.cardOffer,
++      pendingTarget: state.pendingTarget,
++      rollChoice: state.pendingRollChoice,
++      bonusPending: state.pendingBonusStep,
++    }),
++  rejoin: () => {
++    let saved = null;
++    try { saved = JSON.parse(sessionStorage.getItem('ludo-session')); } catch { /* ignore */ }
++    const code = get().roomCode || saved?.code;
++    const playerId = get().playerId || saved?.playerId;
++    if (!code || !playerId) return;
++    get().socket.emit('room:rejoin', { code, playerId }, (res) => {
++      if (res.error) {
++        sessionStorage.removeItem('ludo-session');
++        set({ roomCode: null, playerId: null, players: [], state: null, error: res.error });
++        return;
++      }
++      set({ roomCode: res.code, playerId: res.playerId, players: res.players });
++    });
++  },
+   setPlayers: (players) => set({ players }),
+ 
+   onRolled: (payload) =>
+@@ -52,12 +79,14 @@ export const useGameStore = create((set, get) => ({
+ 
+   createRoom: (name, character) => {
+     get().socket.emit('room:create', { name, character }, (res) => {
++      saveSession(res);
+       set({ roomCode: res.code, playerId: res.playerId, players: res.players });
+     });
+   },
+   joinRoom: (code, name, character) => {
+     get().socket.emit('room:join', { code, name, character }, (res) => {
+       if (res.error) return set({ error: res.error });
++      saveSession(res);
+       set({ roomCode: res.code, playerId: res.playerId, players: res.players });
+     });
+   },
+diff --git a/Server/src/game/engine.js b/Server/src/game/engine.js
+index a0d4c79..edce3c5 100644
+--- a/Server/src/game/engine.js
++++ b/Server/src/game/engine.js
+@@ -357,6 +357,13 @@ export function resolveCardOffer(state, playerId, cardId) {
+       targetReq === 'opponent'
+         ? state.players.filter(p => p.id !== playerId).map(p => ({ id: p.id, name: p.name, color: p.color }))
+         : getOpponentTokenOptions(state, playerId);
++    // no valid target: the card fizzles instead of freezing the match
++    if (options.length === 0) {
++      return {
++        resolved: { playerId, cardId, card },
++        ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
++      };
++    }
+     state.pendingTarget = {
+       playerId,
+       tokenId: offer.tokenId,
+diff --git a/Server/src/socketHandlers.js b/Server/src/socketHandlers.js
+index 1ae6367..ead21e9 100644
+--- a/Server/src/socketHandlers.js
++++ b/Server/src/socketHandlers.js
+@@ -7,6 +7,7 @@ import {
+   applyBonusStep,
+   resolveCardOffer,
+   resolveCardTarget,
++  getLegalMoves,
+ } from './game/engine.js';
+ 
+ export function attachSocketHandlers(io, socket) {
+@@ -29,6 +30,31 @@ export function attachSocketHandlers(io, socket) {
+     ack?.({ code, playerId: player.id, players: room.players });
+   });
+ 
++  socket.on('room:rejoin', ({ code, playerId } = {}, ack) => {
++    const room = getRoom(code);
++    const player = room?.players.find(p => p.id === playerId);
++    if (!player) return ack?.({ error: 'ROOM_NOT_FOUND' });
++    player.socketId = socket.id;
++    socket.join(code);
++    ack?.({ code, playerId, players: room.players });
++
++    const s = room.state;
++    if (!s) return;
++    socket.emit('game:state', s);
++    const { currentPlayerId, diceValue } = s.turn;
++    if (diceValue !== null && !s.cardOffer && !s.pendingTarget && !s.pendingBonusStep) {
++      socket.emit('turn:rolled', {
++        playerId: currentPlayerId,
++        rolled: diceValue,
++        legalMoves: getLegalMoves(s, currentPlayerId, diceValue),
++      });
++    }
++    if (s.winnerId) {
++      const winner = room.players.find(p => p.id === s.winnerId);
++      socket.emit('game:over', { winnerId: s.winnerId, winnerName: winner?.name });
++    }
++  });
++
+   socket.on('game:start', ({ code }, ack) => {
+     const res = startGame(code);
+     if (res.error) return ack?.({ error: res.error });

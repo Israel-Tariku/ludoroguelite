@@ -357,6 +357,13 @@ export function resolveCardOffer(state, playerId, cardId) {
       targetReq === 'opponent'
         ? state.players.filter(p => p.id !== playerId).map(p => ({ id: p.id, name: p.name, color: p.color }))
         : getOpponentTokenOptions(state, playerId);
+    // no valid target: the card fizzles instead of freezing the match
+    if (options.length === 0) {
+      return {
+        resolved: { playerId, cardId, card },
+        ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
+      };
+    }
     state.pendingTarget = {
       playerId,
       tokenId: offer.tokenId,
