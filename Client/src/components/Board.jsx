@@ -1,9 +1,10 @@
-import { useEffect, useState, useRef } from 'react';
+import { useLayoutEffect, useState, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { STAR_CELLS, START_CELL } from '@shared/constants';
 
 const CELL = 40;
 const BOARD = CELL * 15;
+const HOP_MS = 160; // time per square
 
 const TRACK_PATH = [
   [1,6],[2,6],[3,6],[4,6],[5,6],
@@ -74,7 +75,7 @@ function posToPoint(pos, color, tokenIndex) {
   return { cx: 7.5 * CELL, cy: 7.5 * CELL };
 }
 
-function buildTrailPath(from, to, color, tokenIndex) {
+function buildPath(from, to, color, tokenIndex) {
   const points = [];
   if (!from || !to) return [posToPoint(from, color, tokenIndex), posToPoint(to, color, tokenIndex)];
 
@@ -99,13 +100,14 @@ function buildTrailPath(from, to, color, tokenIndex) {
 
   if (to.zone === 'home_column') {
     const col = HOME_COLUMNS[color] || [];
-    const startIdx = from.zone === 'home_column' ? from.index : 0;
+    const startIdx = from.zone === 'home_column' ? from.index + 1 : 0;
     for (let i = startIdx; i <= to.index; i++) {
       points.push(cellCenter(col[i] || [7, 7]));
     }
   } else if (to.zone === 'home') {
     const col = HOME_COLUMNS[color] || [];
-    for (let i = 0; i < col.length; i++) points.push(cellCenter(col[i]));
+    if (from.zone === 'home_column') points.push(cellCenter(col[from.index]));
+    for (let i = from.zone === 'home_column' ? from.index + 1 : 0; i < col.length; i++) points.push(cellCenter(col[i]));
     points.push(homeSlotPos(color, tokenIndex));
   }
 
@@ -134,37 +136,39 @@ export function Board() {
   const lastMove = useGameStore(s => s.lastMove);
   const bonusPending = useGameStore(s => s.bonusPending);
 
-  const [trail, setTrail] = useState(null);
-  const lastTrailUid = useRef(null);
+  const [hop, setHop] = useState(null);
+  const lastUid = useRef(lastMove?._uid);
 
-  useEffect(() => {
-    if (!lastMove || !lastMove._uid || !state) return;
-    if (lastTrailUid.current === lastMove._uid) return;
-    lastTrailUid.current = lastMove._uid;
-
-    const player = state.players.find(p => p.id === lastMove.playerId);
+  useLayoutEffect(() => {
+    if (!lastMove?._uid || lastUid.current === lastMove._uid) return;
+    lastUid.current = lastMove._uid;
+    const player = useGameStore.getState().state?.players.find(p => p.id === lastMove.playerId);
     if (!player) return;
-
-    const points = buildTrailPath(lastMove.from, lastMove.to, player.color, lastMove.tokenId);
+    const points = buildPath(lastMove.from, lastMove.to, player.color, lastMove.tokenId);
     if (points.length < 2) return;
 
-    const d = points
-      .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.cx} ${pt.cy}`)
-      .join(' ');
-    const end = points[points.length - 1];
-
-    setTrail({
-      d,
-      color: YARDS[player.color]?.c1 || '#fff',
-      end,
-      key: lastMove._uid,
-    });
-
-    const t = setTimeout(() => {
-      setTrail(prev => (prev && prev.key === lastMove._uid ? null : prev));
-    }, 1100);
-    return () => clearTimeout(t);
-  }, [lastMove, state]);
+    const start = performance.now();
+    const frame = (now) => {
+      const t = Math.max(0, now - start) / HOP_MS;
+      const i = Math.floor(t);
+      if (i >= points.length - 1) return setHop(null);
+      const f = t - i;
+      const a = points[i];
+      const b = points[i + 1];
+      setHop({
+        playerId: player.id,
+        color: player.color,
+        tokenId: lastMove.tokenId,
+        cx: a.cx + (b.cx - a.cx) * f,
+        cy: a.cy + (b.cy - a.cy) * f,
+        lift: Math.sin(Math.PI * f) * 18,
+      });
+      raf = requestAnimationFrame(frame);
+    };
+    let raf = 0;
+    frame(start);
+    return () => cancelAnimationFrame(raf);
+  }, [lastMove]);
 
   if (!state) return null;
 
@@ -187,7 +191,7 @@ export function Board() {
   }
 
   const renderToken = (p, t, cx, cy, r, canMove, canBonus, idxKey, showGlow) => (
-    <g key={idxKey}>
+    <g key={idxKey} visibility={hop?.playerId === p.id && hop?.tokenId === t.id ? 'hidden' : undefined}>
       {canMove && showGlow && (
         <circle
           cx={cx} cy={cy} r={r + 4.5}
@@ -280,7 +284,8 @@ export function Board() {
           const { cx, cy } = cellCenter(coord);
           const isStar = STAR_CELLS.includes(i);
           const isStart = START_COLOR[i] !== undefined;
-          const fill = isStar ? '#ffd700' : isStart ? START_COLOR[i] : '#eaeaf5';
+          const isTrap = state.ruleBreaks.some(rb => rb.type === 'random_safe_trap' && rb.cell === i);
+          const fill = isTrap ? '#7b1fa2' : isStar ? '#ffd700' : isStart ? START_COLOR[i] : '#eaeaf5';
           return (
             <rect
               key={i}
@@ -377,41 +382,11 @@ export function Board() {
           );
         })}
 
-        {/* Shooting-star trail + arrival flash */}
-        {trail && (
-          <g key={trail.key} style={{ pointerEvents: 'none' }}>
-            <path
-              d={trail.d}
-              fill="none"
-              stroke={trail.color}
-              strokeWidth={10}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={0.85}
-              filter="url(#trailGlow)"
-            >
-              <animate attributeName="opacity" from="0.9" to="0" dur="1.05s" fill="freeze" />
-            </path>
-            <path
-              d={trail.d}
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={0.95}
-            >
-              <animate attributeName="opacity" from="0.95" to="0" dur="0.75s" fill="freeze" />
-            </path>
-
-            <circle cx={trail.end.cx} cy={trail.end.cy} r={8} fill="none" stroke="#fff" strokeWidth={2.6}>
-              <animate attributeName="r" from="8" to="26" dur="0.55s" begin="0.25s" fill="freeze" />
-              <animate attributeName="opacity" from="0.95" to="0" dur="0.55s" begin="0.25s" fill="freeze" />
-            </circle>
-            <circle cx={trail.end.cx} cy={trail.end.cy} r={8} fill="none" stroke={trail.color} strokeWidth={4.5}>
-              <animate attributeName="r" from="8" to="32" dur="0.7s" begin="0.25s" fill="freeze" />
-              <animate attributeName="opacity" from="0.85" to="0" dur="0.7s" begin="0.25s" fill="freeze" />
-            </circle>
+        {/* The token that is currently hopping */}
+        {hop && (
+          <g style={{ pointerEvents: 'none' }}>
+            <ellipse cx={hop.cx} cy={hop.cy + 9} rx={10 - hop.lift / 4} ry={4} fill="#000" opacity={0.35} />
+            <circle cx={hop.cx} cy={hop.cy - hop.lift} r={11.5} fill={`url(#token-${hop.color})`} stroke="#fff" strokeWidth={2} />
           </g>
         )}
       </svg>

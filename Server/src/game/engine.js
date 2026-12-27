@@ -192,6 +192,7 @@ export function moveToken(state, playerId, tokenId) {
   }
 
   token.pos = finalPos;
+  for (const b of token.buffs) if (b.type === 'star_haven') b.consumed = true;
   const reachedHome = finalPos.zone === 'home';
 
   const captures = getCapturesAt(state, playerId, token.pos);
@@ -232,6 +233,7 @@ export function moveToken(state, playerId, tokenId) {
         e => e !== crownEff && !(e.type === 'permanent_move_delta' && e.value === 2)
       );
       player.activeEffects.push({ type: 'stealable_by_capture', cardId: 'cursed_crown' });
+      player.activeEffects.push({ type: 'next_roll_delta', value: 1, min: 1, consumed: false });
     }
 
     vToken.pos = { zone: 'base' };
@@ -255,6 +257,13 @@ export function moveToken(state, playerId, tokenId) {
     captures,
   };
 
+  const trapped = token.pos.zone === 'track' &&
+    state.ruleBreaks.some(rb => rb.type === 'random_safe_trap' && rb.cell === token.pos.index);
+  if (trapped) {
+    token.pos = { zone: 'base' };
+    movedPayload.trapped = true;
+  }
+
   const starIndex = STAR_CELLS.indexOf(token.pos.index);
   const canTrigger =
     token.pos.zone === 'track' &&
@@ -267,7 +276,7 @@ export function moveToken(state, playerId, tokenId) {
       playerId,
       tokenId,
       starIndex,
-      cards: drawThreeCards(state),
+      cards: drawThreeCards(state, player),
     };
     return { moved: movedPayload, cardOffer: state.cardOffer };
   }
@@ -379,8 +388,6 @@ export function resolveCardOffer(state, playerId, cardId) {
   }
 
   applyCardEffect(state, playerId, offer.tokenId, card);
-  state.ruleBreaks = state.ruleBreaks.filter(rb => rb.expires !== 'one_round');
-
   return {
     resolved: { playerId, cardId, card },
     ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
@@ -397,8 +404,6 @@ export function resolveCardTarget(state, playerId, targetId) {
 
   state.pendingTarget = null;
   applyCardEffect(state, playerId, pt.tokenId, pt.card, { targetId });
-  state.ruleBreaks = state.ruleBreaks.filter(rb => rb.expires !== 'one_round');
-
   return {
     resolved: { playerId, cardId: pt.cardId, card: pt.card, targetId },
     ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
@@ -479,6 +484,11 @@ function checkHomeAndEndTurn(state, playerId, rolledValue, reachedHome = false, 
 function endTurn(state) {
   state.turn.diceValue = null;
   state.turn.sixStreak = 0;
+  // count down timed effects once per finished turn
+  for (const rb of state.ruleBreaks) rb.turnsLeft -= 1;
+  state.ruleBreaks = state.ruleBreaks.filter(rb => rb.turnsLeft > 0);
+  const ending = state.players.find(p => p.id === state.turn.currentPlayerId);
+  for (const e of ending.activeEffects) if (e.type === 'block_star_triggers') e.lapsLeft -= 1 / 8;
   const idx = state.players.findIndex(p => p.id === state.turn.currentPlayerId);
   state.turn.currentPlayerId = state.players[(idx + 1) % state.players.length].id;
   return { nextPlayerId: state.turn.currentPlayerId };

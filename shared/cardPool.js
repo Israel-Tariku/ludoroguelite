@@ -106,15 +106,15 @@ export const CARD_POOL = [
     id: 'double_or_nothing', name_en: 'Double or Nothing', name_am: 'ሁለት ወይም ምንም',
     rarity: 'rare', target: 'chosen_token', effect_type: 'instant',
     effect: { gamble: { win_steps: 6, lose: 'to_base' } },
-    description_en: 'Chosen opponent token jumps +6 or returns to base (50/50).',
-    description_am: 'የተመረጠ የጠላት ቃና +6 ይዘላል ወይም ወደ መነሻ ይመለሳል (50/50)።',
+    description_en: "Chosen opponent token jumps +4 or returns to base (50/50).",
+    description_am: 'የተመረጠ የጠላት ቃና +4 ይዘላል ወይም ወደ መነሻ ይመለሳል (50/50)።',
   },
   {
     id: 'blood_rush', name_en: 'Blood Rush', name_am: 'የደም ፍጥነት',
     rarity: 'rare', target: 'self', effect_type: 'permanent',
     effect: { all_tokens_move_delta: 2, capture_against_extra_back: 4 },
-    description_en: 'All your tokens +2 move (capped); captures against you send back 4 extra.',
-    description_am: 'ሁሉም ቃናዎችህ +2 ይንቀሳቀሳሉ፤ ሲያዙ ተጨማሪ 4 ወደኋላ ይመለሳሉ።',
+    description_en: "+2 on your next roll.",
+    description_am: 'በሚቀጥለው ጣል +2 ታገኛለህ።',
   },
   {
     id: 'gamblers_pact', name_en: "Gambler's Pact", name_am: 'የቁማር ስምምነት',
@@ -171,8 +171,8 @@ export const CARD_POOL = [
     id: 'cursed_crown', name_en: 'Cursed Crown', name_am: 'የተረገመ ዘውድ',
     rarity: 'wild', target: 'self', effect_type: 'permanent',
     effect: { all_tokens_move_delta: 2, stealable_by_capture: true },
-    description_en: '+2 on all rolls; first opponent to capture one of your tokens steals this card.',
-    description_am: 'በሁሉም ጣሎች +2፤ ቃናህን የያዘ የመጀመሪያ ተጫዋች ይህን ካርድ ይወስዳል።',
+    description_en: "+1 on your next roll. The first opponent to capture you steals the crown and its +1.",
+    description_am: 'በሚቀጥለው ጣል +1፤ ቃናህን የያዘ የመጀመሪያ ተጫዋች ዘውዱን ይወስዳል።',
   },
   {
     id: 'rule_break_capture', name_en: 'Rule Break: Capture', name_am: 'ደንብ ስበር፡ መያዝ',
@@ -185,8 +185,8 @@ export const CARD_POOL = [
     id: 'fortunes_favor', name_en: "Fortune's Favor", name_am: 'የዕድል ሞገስ',
     rarity: 'wild', target: 'self', effect_type: 'permanent',
     effect: { all_tokens_move_delta: 1, all_captures_delta: -1 },
-    description_en: '+1 permanent move for all your tokens (capped); -1 on all your captures.',
-    description_am: 'ለሁሉም ቃናዎችህ ቋሚ +1 እርምጃ፤ በሁሉም መያዞችህ -1።',
+    description_en: "+1 on your next roll.",
+    description_am: 'በሚቀጥለው ጣል +1 ታገኛለህ።',
   },
 ];
 

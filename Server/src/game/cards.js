@@ -1,6 +1,6 @@
 // Server/src/game/cards.js — draw + apply all 26 card effects (nerfed stacking)
 import { CARD_POOL } from '../../../shared/cardPool.js';
-import { RARITY_WEIGHTS, START_CELL, TRACK_LENGTH } from '../../../shared/constants.js';
+import { RARITY_WEIGHTS, START_CELL, TRACK_LENGTH, SAFE_CELLS } from '../../../shared/constants.js';
 import { isInBase, isHome, stepsTraveled } from './board.js';
 
 function weightedRarity() {
@@ -10,11 +10,14 @@ function weightedRarity() {
   return 'wild';
 }
 
-export function drawThreeCards(state) {
+export function drawThreeCards(state, player) {
+  const extra = player?.activeEffects.find(e => e.type === 'extra_card_next_trigger' && !e.consumed);
+  if (extra) extra.consumed = true;
+  const count = extra ? 4 : 3;
   const drawn = [];
   const used = new Set();
   let guard = 0;
-  while (drawn.length < 3 && guard++ < 100) {
+  while (drawn.length < count && guard++ < 100) {
     const rarity = weightedRarity();
     const pool = CARD_POOL.filter(c => c.rarity === rarity && !used.has(c.id));
     if (pool.length === 0) continue;
@@ -136,7 +139,7 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
       break;
 
     case 'safe_haven':
-      player.activeEffects.push({ type: 'star_bonus_next_move', value: 1, consumed: false });
+      token.buffs.push({ type: 'star_haven', value: 1, consumed: false });
       break;
 
     case 'bounce_back': {
@@ -165,7 +168,7 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
         state.ruleBreaks.push({
           type: 'invert_six_forfeit',
           targetPlayerId: opponent.id,
-          expires: 'one_round',
+          turnsLeft: state.players.length + 1,
         });
       }
       break;
@@ -182,11 +185,9 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
       if (targetToken) {
         const win = Math.random() < 0.5;
         if (win) {
-          if (targetToken.pos.zone === 'track' || targetToken.pos.zone === 'home_column') {
-            // NERF: +4 instead of +6, and only one bonus_steps buff allowed at a time
-            targetToken.buffs = targetToken.buffs.filter(b => b.type !== 'bonus_steps' || b.consumed);
-            targetToken.buffs.push({ type: 'bonus_steps', value: 4, consumed: false });
-          }
+          // jumps now (max 4, never straight into home)
+          const cur = stepsTraveled(targetToken, opponent.color);
+          walkTokenBack(opponent, targetToken, -Math.min(4, 56 - cur));
         } else {
           targetToken.pos = { zone: 'base' };
         }
@@ -197,7 +198,6 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
     case 'blood_rush':
       // NERF: +2 is one-shot on the next roll, not every roll forever
       player.activeEffects.push({ type: 'next_roll_delta', value: 2, min: 1, consumed: false });
-      player.activeEffects.push({ type: 'capture_against_extra_back', value: 4 });
       break;
 
     case 'gamblers_pact':
@@ -211,11 +211,15 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
       break;
 
     case 'rule_break_sixes':
-      state.ruleBreaks.push({ type: 'invert_six_forfeit', expires: 'one_round', global: true });
+      state.ruleBreaks.push({ type: 'invert_six_forfeit', turnsLeft: state.players.length + 1, global: true });
       break;
 
     case 'shifting_safe':
-      state.ruleBreaks.push({ type: 'random_safe_trap', expires: 'one_lap' });
+      state.ruleBreaks.push({
+        type: 'random_safe_trap',
+        cell: SAFE_CELLS[Math.floor(Math.random() * SAFE_CELLS.length)],
+        turnsLeft: state.players.length * 3,
+      });
       break;
 
     case 'swap_closest': {
@@ -249,13 +253,12 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
       break;
 
     case 'rule_break_capture':
-      state.ruleBreaks.push({ type: 'captures_no_base', expires: 'one_round' });
+      state.ruleBreaks.push({ type: 'captures_no_base', turnsLeft: state.players.length + 1 });
       break;
 
     case 'fortunes_favor':
       // NERF: +1 one-shot instead of permanent
       player.activeEffects.push({ type: 'next_roll_delta', value: 1, min: 1, consumed: false });
-      player.activeEffects.push({ type: 'all_captures_delta', value: -1 });
       break;
 
     default:

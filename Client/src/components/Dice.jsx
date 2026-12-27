@@ -63,7 +63,10 @@ export function Dice({ value, onRoll, disabled }) {
         }}
       >
         <svg viewBox="0 0 100 100" width="100%" height="100%">
-          {(PIPS[face] || PIPS[1]).map(([cx, cy], i) => (
+          {face !== 1 && !PIPS[face] && (
+            <text x="50" y="68" textAnchor="middle" fontSize="52" fontWeight="bold" fill="#1a1a2e">{face}</text>
+          )}
+          {(PIPS[face] || []).map(([cx, cy], i) => (
             <circle key={i} cx={cx} cy={cy} r={9} fill="#1a1a2e" />
           ))}
         </svg>

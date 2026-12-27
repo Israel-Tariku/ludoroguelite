@@ -29,12 +29,14 @@ export function getLegalMoves(state, playerId, diceValue) {
     }
 
     const current = stepsTraveled(token, player.color);
+    const haven = token.buffs.find(b => b.type === 'star_haven' && !b.consumed);
+    const steps = diceValue + (haven ? haven.value : 0);
 
     // STRICT exact-roll to enter home:
     // From step 56, only a 1 can enter 57. Any overshoot (> 57) is illegal.
-    if (current + diceValue > STEPS_TO_FINISH) continue;
+    if (current + steps > STEPS_TO_FINISH) continue;
 
-    const result = advanceToken(token, player.color, diceValue);
+    const result = advanceToken(token, player.color, steps);
     if (!result) continue;
 
     moves.push({
