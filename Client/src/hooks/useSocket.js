@@ -5,7 +5,7 @@ import { useGameStore } from '../store/gameStore';
 
 export function useSocket() {
   useEffect(() => {
-    const socket = io('http://localhost:4000', {
+    const socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:4000', {
       transports: ['websocket', 'polling'],
     });
     const store = useGameStore.getState();
