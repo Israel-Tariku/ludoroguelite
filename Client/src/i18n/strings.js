@@ -1,0 +1,15 @@
+export const STRINGS = {
+  title: { en: 'Ludo Roguelite', am: 'ሉዶ Roguelite' },
+  lobby: { en: 'Lobby', am: 'ሎቢ' },
+  createRoom: { en: 'Create Room', am: 'ክፍል ፍጠር' },
+  joinRoom: { en: 'Join Room', am: 'ክፍል ተቀላቀል' },
+  namePlaceholder: { en: 'Your name', am: 'ስምህ' },
+  roomCode: { en: 'Room Code', am: 'የክፍል ኮድ' },
+  startGame: { en: 'Start Game', am: 'ጨዋታ ጀምር' },
+  chooseCharacter: { en: 'Choose Character', am: 'ባህርይ ምረጥ' },
+  roll: { en: 'Roll', am: 'ጣል' },
+  declineAll: { en: 'Decline All', am: 'ሁሉንም ተወው' },
+  chooseCard: { en: 'Choose a Card', am: 'ካርድ ምረጥ' },
+  waitingOther: { en: 'Waiting for opponent…', am: 'ሌላ ተጫዋች በመጠበቅ ላይ…' },
+  winner: { en: 'Winner!', am: 'አሸናፊ!' },
+};
