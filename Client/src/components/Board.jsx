@@ -1,10 +1,11 @@
 import { useLayoutEffect, useState, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { STAR_CELLS, START_CELL } from '@shared/constants';
+import { sfx } from '../sound';
+import { HOP_MS } from '../timing';
 
 const CELL = 40;
 const BOARD = CELL * 15;
-const HOP_MS = 160; // time per square
 
 const TRACK_PATH = [
   [1,6],[2,6],[3,6],[4,6],[5,6],
@@ -127,16 +128,12 @@ function sharedOffset(index, total) {
   return { dx: Math.cos(angle) * dist, dy: Math.sin(angle) * dist, r: total === 2 ? 8.5 : 7.5 };
 }
 
-export function Board() {
-  const state = useGameStore(s => s.state);
-  const playerId = useGameStore(s => s.playerId);
-  const move = useGameStore(s => s.move);
-  const takeBonusStep = useGameStore(s => s.takeBonusStep);
-  const lastRoll = useGameStore(s => s.lastRoll);
+// Draws the moving token by editing the SVG directly, without React re-renders
+function HopLayer({ onHopping }) {
   const lastMove = useGameStore(s => s.lastMove);
-  const bonusPending = useGameStore(s => s.bonusPending);
-
-  const [hop, setHop] = useState(null);
+  const hopRef = useRef(null);
+  const shadowRef = useRef(null);
+  const dotRef = useRef(null);
   const lastUid = useRef(lastMove?._uid);
 
   useLayoutEffect(() => {
@@ -147,32 +144,58 @@ export function Board() {
     const points = buildPath(lastMove.from, lastMove.to, player.color, lastMove.tokenId);
     if (points.length < 2) return;
 
+    onHopping({ playerId: player.id, tokenId: lastMove.tokenId });
+    const layer = hopRef.current;
+    layer.style.display = '';
+    dotRef.current.setAttribute('fill', `url(#token-${player.color})`);
     const start = performance.now();
+    let step = 0;
+    let raf = 0;
+    const finish = () => {
+      layer.style.display = 'none';
+      onHopping(null);
+    };
     const frame = (now) => {
       const t = Math.max(0, now - start) / HOP_MS;
       const i = Math.floor(t);
-      if (i >= points.length - 1) return setHop(null);
+      while (step < Math.min(i, points.length - 1)) { step++; sfx.hop(); }
+      if (i >= points.length - 1) return finish();
       const f = t - i;
       const a = points[i];
       const b = points[i + 1];
-      setHop({
-        playerId: player.id,
-        color: player.color,
-        tokenId: lastMove.tokenId,
-        cx: a.cx + (b.cx - a.cx) * f,
-        cy: a.cy + (b.cy - a.cy) * f,
-        lift: Math.sin(Math.PI * f) * 18,
-      });
+      const lift = Math.sin(Math.PI * f) * 16;
+      layer.setAttribute('transform', `translate(${a.cx + (b.cx - a.cx) * f} ${a.cy + (b.cy - a.cy) * f})`);
+      dotRef.current.setAttribute('cy', -lift);
+      shadowRef.current.setAttribute('rx', 10 - lift / 4);
       raf = requestAnimationFrame(frame);
     };
-    let raf = 0;
     frame(start);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); finish(); };
   }, [lastMove]);
+
+  return (
+    <g ref={hopRef} style={{ display: 'none', pointerEvents: 'none' }}>
+      <ellipse ref={shadowRef} cy={9} rx={10} ry={4} fill="#000" opacity={0.35} />
+      <circle ref={dotRef} r={11.5} stroke="#fff" strokeWidth={2} />
+    </g>
+  );
+}
+
+export function Board() {
+  const state = useGameStore(s => s.state);
+  const playerId = useGameStore(s => s.playerId);
+  const move = useGameStore(s => s.move);
+  const takeBonusStep = useGameStore(s => s.takeBonusStep);
+  const lastRoll = useGameStore(s => s.lastRoll);
+  const bonusPending = useGameStore(s => s.bonusPending);
+
+  const diceSettled = useGameStore(s => s.diceSettled);
+  // which token is mid-hop (changes only at the start and end of a move)
+  const [hopping, setHopping] = useState(null);
 
   if (!state) return null;
 
-  const legalMoves = lastRoll?.legalMoves || [];
+  const legalMoves = (diceSettled && lastRoll?.legalMoves) || [];
   const bonusOptions = bonusPending?.options || [];
   const myBonusPending = bonusPending?.playerId === playerId;
   const myTurn = state.turn.currentPlayerId === playerId;
@@ -191,7 +214,7 @@ export function Board() {
   }
 
   const renderToken = (p, t, cx, cy, r, canMove, canBonus, idxKey, showGlow) => (
-    <g key={idxKey} visibility={hop?.playerId === p.id && hop?.tokenId === t.id ? 'hidden' : undefined}>
+    <g key={idxKey} visibility={hopping?.playerId === p.id && hopping?.tokenId === t.id ? 'hidden' : undefined}>
       {canMove && showGlow && (
         <circle
           cx={cx} cy={cy} r={r + 4.5}
@@ -211,7 +234,6 @@ export function Board() {
         fill={`url(#token-${p.color})`}
         stroke={canBonus ? '#00e5ff' : canMove ? '#ffd700' : 'rgba(0,0,0,0.65)'}
         strokeWidth={canBonus ? 3 : canMove ? 2.5 : 1.3}
-        filter="url(#tokenShadow)"
         style={{ cursor: canMove || canBonus ? 'pointer' : 'default' }}
         onClick={() => {
           if (canBonus) return takeBonusStep(t.id);
@@ -247,23 +269,6 @@ export function Board() {
               <stop offset="100%" stopColor={y.c2} />
             </radialGradient>
           ))}
-          <filter id="goldGlow" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id="tokenShadow" x="-40%" y="-40%" width="180%" height="180%">
-            <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000" floodOpacity="0.55" />
-          </filter>
-          <filter id="trailGlow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
         <rect x={0} y={0} width={BOARD} height={BOARD} fill="#1c1c30" rx={16} />
@@ -294,7 +299,6 @@ export function Board() {
               fill={fill}
               stroke={isStar ? '#b8860b' : 'rgba(0,0,0,0.25)'}
               strokeWidth={isStar ? 2.2 : 1.2}
-              filter={isStar ? 'url(#goldGlow)' : undefined}
             />
           );
         })}
@@ -382,13 +386,7 @@ export function Board() {
           );
         })}
 
-        {/* The token that is currently hopping */}
-        {hop && (
-          <g style={{ pointerEvents: 'none' }}>
-            <ellipse cx={hop.cx} cy={hop.cy + 9} rx={10 - hop.lift / 4} ry={4} fill="#000" opacity={0.35} />
-            <circle cx={hop.cx} cy={hop.cy - hop.lift} r={11.5} fill={`url(#token-${hop.color})`} stroke="#fff" strokeWidth={2} />
-          </g>
-        )}
+        <HopLayer onHopping={setHopping} />
       </svg>
     </div>
   );

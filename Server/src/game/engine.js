@@ -216,8 +216,8 @@ export function moveToken(state, playerId, tokenId) {
     if (escapeBuff) {
       escapeBuff.consumed = true;
       const cur = stepsTraveled(vToken, victim.color);
-      const target = Math.min(57, cur + escapeBuff.value);
-      if (target >= 57) {
+      const target = Math.min(56, cur + escapeBuff.value);
+      if (target >= 56) {
         vToken.pos = { zone: 'home' };
       } else if (target >= 51) {
         vToken.pos = { zone: 'home_column', index: target - 51 };

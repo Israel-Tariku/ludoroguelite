@@ -2,8 +2,8 @@
 import { advanceToken, isInBase, isHome, isSafeCell, stepsTraveled } from './board.js';
 import { START_CELL } from '../../../shared/constants.js';
 
-// 51 track steps + 5 visible home-column steps + 1 hidden final home tile = 57
-const STEPS_TO_FINISH = 57;
+// steps 0-50 are track, 51-55 the five home-column squares, 56 is home
+const STEPS_TO_FINISH = 56;
 
 export function getLegalMoves(state, playerId, diceValue) {
   const player = state.players.find(p => p.id === playerId);
@@ -33,7 +33,7 @@ export function getLegalMoves(state, playerId, diceValue) {
     const steps = diceValue + (haven ? haven.value : 0);
 
     // STRICT exact-roll to enter home:
-    // From step 56, only a 1 can enter 57. Any overshoot (> 57) is illegal.
+    // From step 55, only a 1 can enter 56. Any overshoot (> 56) is illegal.
     if (current + steps > STEPS_TO_FINISH) continue;
 
     const result = advanceToken(token, player.color, steps);
@@ -65,7 +65,7 @@ export function getBonusMoves(state, playerId) {
     const current = stepsTraveled(token, player.color);
     const steps = bonusBuff.value;
 
-    // Bonus step also cannot overshoot 57
+    // Bonus step also cannot overshoot 56
     if (current + steps > STEPS_TO_FINISH) continue;
 
     const result = advanceToken(token, player.color, steps);

@@ -1,6 +1,8 @@
 // Client/src/store/gameStore.js — Zustand store
 import { create } from 'zustand';
 
+let rollCount = 0;
+
 // per-tab, so a refresh keeps your seat
 const saveSession = ({ code, playerId }) =>
   sessionStorage.setItem('ludo-session', JSON.stringify({ code, playerId }));
@@ -53,8 +55,8 @@ export const useGameStore = create((set, get) => ({
 
   onRolled: (payload) =>
     set({
-      lastRoll: payload,
-      diceSettled: true,
+      lastRoll: { ...payload, id: ++rollCount },
+      diceSettled: false,
       rollChoice: null,
       lastCardResolved: null,
     }),

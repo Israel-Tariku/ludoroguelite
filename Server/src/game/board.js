@@ -6,7 +6,7 @@ export function isInHomeColumn(token) { return token.pos.zone === 'home_column';
 
 export function stepsTraveled(token, color) {
   if (isInBase(token)) return -1;
-  if (isHome(token)) return 57;
+  if (isHome(token)) return 56;
   if (isInHomeColumn(token)) return 51 + token.pos.index;
   return (token.pos.index - START_CELL[color] + TRACK_LENGTH) % TRACK_LENGTH;
 }
@@ -15,8 +15,8 @@ export function advanceToken(token, color, steps) {
   const current = stepsTraveled(token, color);
   if (current < 0) return { pos: { zone: 'track', index: START_CELL[color] }, landedExact: false, finished: false };
   const next = current + steps;
-  if (next > 57) return null;
-  if (next === 57) return { pos: { zone: 'home' }, landedExact: true, finished: true };
+  if (next > 56) return null;
+  if (next === 56) return { pos: { zone: 'home' }, landedExact: true, finished: true };
   if (next >= 51) return { pos: { zone: 'home_column', index: next - 51 }, landedExact: true, finished: false };
   return { pos: { zone: 'track', index: (START_CELL[color] + next) % TRACK_LENGTH }, landedExact: true, finished: false };
 }

@@ -187,7 +187,7 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
         if (win) {
           // jumps now (max 4, never straight into home)
           const cur = stepsTraveled(targetToken, opponent.color);
-          walkTokenBack(opponent, targetToken, -Math.min(4, 56 - cur));
+          walkTokenBack(opponent, targetToken, -Math.min(4, 55 - cur));
         } else {
           targetToken.pos = { zone: 'base' };
         }

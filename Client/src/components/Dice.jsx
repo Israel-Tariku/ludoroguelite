@@ -10,7 +10,7 @@ const PIPS = {
   6: [[25, 25], [75, 25], [25, 50], [75, 50], [25, 75], [75, 75]],
 };
 
-export function Dice({ value, onRoll, disabled }) {
+export function Dice({ value, rollId, onRoll, disabled }) {
   const [face, setFace] = useState(value || 1);
   const [rolling, setRolling] = useState(false);
   const setDiceSettled = useGameStore(s => s.setDiceSettled);
@@ -19,11 +19,12 @@ export function Dice({ value, onRoll, disabled }) {
     if (!value) {
       // value can be cleared mid-spin (fast token tap): never stay "Rolling"
       setRolling(false);
+      setDiceSettled(true);
       return;
     }
     setRolling(true);
     let ticks = 0;
-    const maxTicks = 8; // 8 * 55ms = 440ms spin
+    const maxTicks = 4; // 4 * 45ms = 180ms spin
 
     const interval = setInterval(() => {
       ticks++;
@@ -35,10 +36,12 @@ export function Dice({ value, onRoll, disabled }) {
       } else {
         setFace(1 + Math.floor(Math.random() * 6));
       }
-    }, 55);
+    }, 45);
 
     return () => clearInterval(interval);
-  }, [value, setDiceSettled]);
+    // re-spin on every new roll, even if the number repeats
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rollId, setDiceSettled]);
 
   const handleClick = () => {
     if (disabled || rolling) return;
