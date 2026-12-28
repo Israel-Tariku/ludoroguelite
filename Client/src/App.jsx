@@ -1,5 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
-import { isMuted, toggleMuted } from './sound';
+import { useEffect, useState } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { useGameStore } from './store/gameStore';
 import { Lobby } from './components/Lobby';
@@ -46,33 +45,6 @@ export default function App() {
   const cardOffer = useGameStore(s => s.cardOffer);
   const pendingTarget = useGameStore(s => s.pendingTarget);
   const [connected, setConnected] = useState(false);
-  const [muted, setMuted] = useState(isMuted);
-  const diceSettled = useGameStore(s => s.diceSettled);
-  const move = useGameStore(s => s.move);
-  const takeBonusStep = useGameStore(s => s.takeBonusStep);
-  const bonusPending = useGameStore(s => s.bonusPending);
-  const autoMoved = useRef(0);
-
-  // auto-move: act for the player when there is no real choice to make
-  useEffect(() => {
-    if (!diceSettled || lastRoll?.playerId !== playerId || autoMoved.current === lastRoll.id) return;
-    if (state?.turn.currentPlayerId !== playerId || state.turn.diceValue === null) return;
-    const moves = lastRoll.legalMoves || [];
-    // e.g. several tokens in base on a 6 are all the same move
-    const distinct = new Set(moves.map(m => JSON.stringify([m.from, m.to])));
-    if (distinct.size !== 1) return;
-    const t = setTimeout(() => {
-      autoMoved.current = lastRoll.id;
-      move(moves[0].tokenId);
-    }, 150);
-    return () => clearTimeout(t);
-  }, [diceSettled, lastRoll, state, playerId, move]);
-
-  useEffect(() => {
-    if (bonusPending?.playerId !== playerId || bonusPending.options.length !== 1) return;
-    const t = setTimeout(() => takeBonusStep(bonusPending.options[0].tokenId), 300);
-    return () => clearTimeout(t);
-  }, [bonusPending, playerId, takeBonusStep]);
 
   useEffect(() => {
     if (!socket) return;
@@ -106,14 +78,7 @@ export default function App() {
         {myTurn ? ' (your turn)' : ''}
       </p>
 
-      <button
-        onClick={() => setMuted(toggleMuted())}
-        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
-        style={{ position: 'absolute', top: 16, right: 16, fontSize: 22, background: 'none', border: 'none', cursor: 'pointer' }}
-      >
-        {muted ? '🔇' : '🔊'}
-      </button>
-      <Dice value={lastRoll?.rolled ?? state.turn.diceValue} rollId={lastRoll?.id} onRoll={roll} disabled={!canRoll} />
+      <Dice value={state.turn.diceValue || lastRoll?.rolled} onRoll={roll} disabled={!canRoll} />
       <Board />
       <CardOffer />
 
@@ -176,6 +141,23 @@ export default function App() {
             <p style={{ opacity: 0.8, marginTop: 8 }}>
               All 4 tokens made it home.
             </p>
+
+            <button
+              onClick={() => window.location.reload()}
+              style={{
+                marginTop: 20,
+                padding: '12px 24px',
+                fontSize: 16,
+                fontWeight: 'bold',
+                borderRadius: 10,
+                border: 'none',
+                background: 'linear-gradient(135deg, #ffd700, #ff8c00)',
+                color: '#1a1a1a',
+                cursor: 'pointer',
+              }}
+            >
+              Back to Lobby (ወደ ሎቢ ተመለስ)
+            </button>
           </div>
         </div>
       )}
