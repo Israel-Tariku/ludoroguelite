@@ -58,7 +58,7 @@ export function rollDice(state, playerId) {
     t.buffs = t.buffs.filter(b => b.type !== 'bonus_steps' || b.consumed);
   }
 
-  let value = 1 + Math.floor(Math.random() * 6);
+  let value = rollDie(player);
 
   const skipEff = player.activeEffects.find(e => e.type === 'skip_next_roll_unless_six' && !e.consumed);
   if (skipEff) {
@@ -81,7 +81,7 @@ export function rollDice(state, playerId) {
   if (rollTwiceEffect) {
     rollTwiceEffect.consumed = true;
     const diceA = value;
-    const diceB = 1 + Math.floor(Math.random() * 6);
+    const diceB = rollDie(player);
     state.pendingRollChoice = { playerId, diceA, diceB };
     return { rolled: diceA, rollChoice: { diceA, diceB } };
   }
@@ -102,6 +102,9 @@ export function chooseRoll(state, playerId, chosen) {
 
 function finalizeRoll(state, playerId, value) {
   state.turn.diceValue = value;
+  // bad-luck streak per player: any six resets it
+  const roller = state.players.find(p => p.id === playerId);
+  roller.dryRolls = value === 6 ? 0 : (roller.dryRolls || 0) + 1;
   state.turn.sixStreak = value === 6 ? state.turn.sixStreak + 1 : 0;
 
   const invertedGlobal = state.ruleBreaks.some(rb => rb.type === 'invert_six_forfeit' && rb.global);
@@ -123,6 +126,16 @@ function finalizeRoll(state, playerId, value) {
   }
 
   return { rolled: value, moves };
+}
+
+// every 3 rolls in a row without a six adds 10 points to the chance of a six
+export function sixChance(dryRolls = 0) {
+  return Math.min(1, 1 / 6 + 0.1 * Math.floor(dryRolls / 3));
+}
+
+function rollDie(player) {
+  if (Math.random() < sixChance(player.dryRolls)) return 6;
+  return 1 + Math.floor(Math.random() * 5);
 }
 
 function applyRollModifiers(state, player, value) {
