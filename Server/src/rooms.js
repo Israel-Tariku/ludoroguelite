@@ -34,6 +34,7 @@ export function startGame(code) {
 }
 
 export function getRoom(code) { return rooms.get(code); }
+export function deleteRoom(code) { rooms.delete(code); }
 export function getPlayerBySocket(socketId, roomsMap) {
   for (const room of roomsMap.values()) {
     const p = room.players.find(pl => pl.socketId === socketId);

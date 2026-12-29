@@ -1,5 +1,5 @@
 // Server/src/socketHandlers.js — event wiring
-import { createRoom, joinRoom, startGame, getRoom } from './rooms.js';
+import { createRoom, joinRoom, startGame, getRoom, deleteRoom } from './rooms.js';
 import {
   rollDice,
   chooseRoll,
@@ -8,6 +8,7 @@ import {
   resolveCardOffer,
   resolveCardTarget,
   getLegalMoves,
+  removePlayer,
 } from './game/engine.js';
 
 export function attachSocketHandlers(io, socket) {
@@ -53,6 +54,32 @@ export function attachSocketHandlers(io, socket) {
       const winner = room.players.find(p => p.id === s.winnerId);
       socket.emit('game:over', { winnerId: s.winnerId, winnerName: winner?.name });
     }
+  });
+
+  socket.on('room:leave', ({ code, playerId } = {}, ack) => {
+    const room = getRoom(code);
+    if (!room?.players.some(p => p.id === playerId)) return ack?.({ ok: true });
+    socket.leave(code);
+
+    if (playerId === room.hostId) {
+      io.to(code).emit('room:closed');
+      io.in(code).socketsLeave(code);
+      deleteRoom(code);
+      return ack?.({ ok: true });
+    }
+
+    room.players = room.players.filter(p => p.id !== playerId);
+    io.to(code).emit('room:players', room.players);
+    if (room.state) {
+      removePlayer(room.state, playerId);
+      if (room.state.players.length < 2 && !room.state.winnerId) {
+        room.state = null;
+        io.to(code).emit('game:aborted');
+      } else {
+        io.to(code).emit('game:state', room.state);
+      }
+    }
+    ack?.({ ok: true });
   });
 
   socket.on('game:start', ({ code }, ack) => {

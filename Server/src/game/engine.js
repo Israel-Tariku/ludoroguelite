@@ -482,6 +482,27 @@ function checkHomeAndEndTurn(state, playerId, rolledValue, reachedHome = false, 
   return endTurn(state);
 }
 
+// a player quit mid-game: take their tokens off and keep the turn order moving
+export function removePlayer(state, playerId) {
+  if (!state.players.some(p => p.id === playerId)) return;
+  if (state.turn.currentPlayerId === playerId) {
+    state.cardOffer = null;
+    state.pendingTarget = null;
+    state.pendingRollChoice = null;
+    state.pendingBonusStep = null;
+    endTurn(state);
+  }
+  state.players = state.players.filter(p => p.id !== playerId);
+  const pt = state.pendingTarget;
+  if (pt) {
+    pt.options = pt.options.filter(o => (o.playerId || o.id) !== playerId);
+    if (pt.options.length === 0) {
+      state.pendingTarget = null;
+      checkHomeAndEndTurn(state, pt.playerId, state.turn.diceValue);
+    }
+  }
+}
+
 function endTurn(state) {
   state.turn.diceValue = null;
   state.turn.sixStreak = 0;
