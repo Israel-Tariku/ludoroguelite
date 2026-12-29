@@ -1,5 +1,7 @@
 // shared/cardPool.js — 26 cards (20 original + 6 new), expand after playtesting
 
+import { MORE_CARDS } from './moreCards.js';
+
 export const CARD_POOL = [
   // ---------- COMMON (60%) ----------
   {
@@ -188,6 +190,7 @@ export const CARD_POOL = [
     description_en: "+1 on your next roll.",
     description_am: 'በሚቀጥለው ጣል +1 ታገኛለህ።',
   },
+  ...MORE_CARDS,
 ];
 
 export function getCardById(id) {

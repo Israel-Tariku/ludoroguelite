@@ -411,6 +411,7 @@ export function resolveCardTarget(state, playerId, targetId) {
 }
 
 function cardTargetRequirement(card) {
+  if (card.fx) return card.pick;
   if (['heavy_feet', 'six_lock', 'truce', 'shared_fortune', 'streak_curse', 'star_blind', 'bounce_back', 'swap_closest', 'tax_collector'].includes(card.id)) {
     return 'opponent';
   }

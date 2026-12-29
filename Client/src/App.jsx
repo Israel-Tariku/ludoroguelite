@@ -176,6 +176,27 @@ export default function App() {
             <p style={{ opacity: 0.8, marginTop: 8 }}>
               All 4 tokens made it home.
             </p>
+
+            <button
+              onClick={() => {
+                // forget the finished room, or the reload would rejoin it
+                sessionStorage.removeItem('ludo-session');
+                window.location.reload();
+              }}
+              style={{
+                marginTop: 20,
+                padding: '12px 24px',
+                fontSize: 16,
+                fontWeight: 'bold',
+                borderRadius: 10,
+                border: 'none',
+                background: 'linear-gradient(135deg, #ffd700, #ff8c00)',
+                color: '#1a1a1a',
+                cursor: 'pointer',
+              }}
+            >
+              Back to Lobby (ወደ ሎቢ ተመለስ)
+            </button>
           </div>
         </div>
       )}

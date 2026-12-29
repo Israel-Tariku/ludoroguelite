@@ -69,6 +69,63 @@ function walkTokenBack(player, token, steps) {
   }
 }
 
+function moveBy(player, token, n) {
+  if (isHome(token) || isInBase(token)) return;
+  // forward moves stop short of home: you still need to roll in
+  const steps = n > 0 ? -Math.min(n, 55 - stepsTraveled(token, player.color)) : -n;
+  walkTokenBack(player, token, steps);
+}
+
+const progress = p => p.tokens.reduce(
+  (sum, t) => sum + (isHome(t) ? 56 : isInBase(t) ? 0 : stepsTraveled(t, p.color) + 1), 0);
+
+const onBoard = p => p.tokens.filter(t => !isHome(t) && !isInBase(t));
+
+function applyFx(state, player, token, card, { targetId } = {}) {
+  const others = state.players.filter(p => p.id !== player.id);
+  const [foeId, foeTokenId] = String(targetId || '').split(':');
+  const foe = others.find(p => p.id === foeId) || others[0];
+  const hit =
+    card.cond === 'last' ? others.every(p => progress(p) >= progress(player))
+    : card.cond === 'base' ? player.tokens.some(isInBase)
+    : card.cond === 'luck' ? Math.random() < 0.5
+    : true;
+  const effect = (p, type, extra) => p.activeEffects.push({ type, consumed: false, ...extra });
+  const byProgress = (p, list) => [...list].sort((a, b) => stepsTraveled(a, p.color) - stepsTraveled(b, p.color));
+  let active = token;
+
+  for (const { op, n } of hit ? card.fx : card.alt) {
+    if (op === 'jump') moveBy(player, active, n);
+    else if (op === 'back') moveBy(player, active, -n);
+    else if (op === 'roll') effect(player, 'next_roll_delta', { value: n, min: 1 });
+    else if (op === 'min') effect(player, 'min_next_roll', { value: n });
+    else if (op === 'twice') effect(player, 'roll_twice');
+    else if (op === 'shield') token.buffs.push({ type: 'ignore_capture_once', consumed: false });
+    else if (op === 'haven') token.buffs.push({ type: 'star_haven', value: n, consumed: false });
+    else if (op === 'foeRoll') effect(foe, 'next_roll_delta', { value: -n, min: 1 });
+    else if (op === 'nosix') effect(foe, 'nullify_next_six');
+    else if (op === 'foeAll') onBoard(foe).forEach(t => moveBy(foe, t, -n));
+    else if (op === 'foeBack') {
+      const t = foe.tokens.find(t => t.id === Number(foeTokenId));
+      if (t) moveBy(foe, t, -n);
+    } else if (op === 'lead') {
+      const best = others.flatMap(p => onBoard(p).map(t => ({ p, t })))
+        .sort((a, b) => stepsTraveled(b.t, b.p.color) - stepsTraveled(a.t, a.p.color))[0];
+      if (best) moveBy(best.p, best.t, -n);
+    } else if (op === 'rally') onBoard(player).forEach(t => moveBy(player, t, n));
+    else if (op === 'lag') {
+      const t = byProgress(player, onBoard(player))[0];
+      if (t) moveBy(player, t, n);
+    } else if (op === 'launch') {
+      const t = player.tokens.find(isInBase);
+      if (t) {
+        t.pos = { zone: 'track', index: START_CELL[player.color] };
+        active = t; // later jumps apply to the new token
+      }
+    }
+  }
+}
+
 export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) {
   const player = state.players.find(p => p.id === playerId);
   const token = player?.tokens.find(t => t.id === tokenId);
@@ -85,6 +142,11 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
   const opponent = targetPlayerId
     ? state.players.find(p => p.id === targetPlayerId)
     : fallbackOpponent(state, playerId);
+
+  if (card.fx) {
+    applyFx(state, player, token, card, targetOpt);
+    return;
+  }
 
   switch (card.id) {
     // ---------- COMMON ----------

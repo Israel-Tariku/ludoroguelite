@@ -16,7 +16,17 @@ export function Lobby() {
 
   const handleCopy = () => {
     if (!store.roomCode) return;
-    navigator.clipboard.writeText(store.roomCode).catch(() => {});
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(store.roomCode).catch(() => {});
+    } else {
+      // plain http pages have no clipboard API
+      const box = document.createElement('textarea');
+      box.value = store.roomCode;
+      document.body.appendChild(box);
+      box.select();
+      document.execCommand('copy');
+      box.remove();
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

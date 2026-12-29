@@ -1,6 +1,29 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 
+const ICONS = {
+  jump: '🚀', back: '🐌', roll: '🎲', min: '🍀', twice: '🔁', shield: '🛡️', haven: '⭐', foeRoll: '🕸️',
+  foeBack: '👊', foeAll: '🌪️', nosix: '🚫', lead: '🏹', rally: '🚩', lag: '🤝', launch: '🚪',
+};
+const iconFor = (card) => (card.cond === 'luck' ? '🪙' : ICONS[card.fx?.[0].op] || '🃏');
+
+const CARD_CSS = `
+.hand { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 16px; }
+.pc { --c: #4caf50; flex: 1 1 160px; max-width: 220px; min-height: 220px; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; padding: 14px; border: 2px solid var(--c); border-radius: 14px; color: #fff;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--c) 35%, #2a2a40), #20202f 65%);
+  box-shadow: 0 6px 16px rgba(0,0,0,.45); cursor: pointer; animation: deal .25s ease both; transition: transform .12s; }
+.pc.rare { --c: #7c4dff; }
+.pc.wild { --c: #ff8f00; box-shadow: 0 0 22px rgba(255,143,0,.45); }
+.pc:not(:disabled):hover, .pc:not(:disabled):active { transform: translateY(-6px); }
+.pc:disabled { cursor: default; opacity: .7; }
+.pc-rarity { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; background: var(--c); border-radius: 99px; padding: 2px 10px; }
+.pc-icon { font-size: 44px; line-height: 1.2; }
+.pc-text { font-size: 13px; opacity: .85; margin-top: auto; }
+@keyframes deal { from { opacity: 0; transform: translateY(24px) rotate(-3deg); } }
+@media (max-width: 520px) { .pc { flex-basis: 100%; max-width: none; min-height: 0; padding: 8px; gap: 3px; } .pc-icon { font-size: 26px; } }
+`;
+
 export function CardOffer() {
   const offer = useGameStore(s => s.cardOffer);
   const pendingTarget = useGameStore(s => s.pendingTarget);
@@ -28,33 +51,25 @@ export function CardOffer() {
         display: 'grid', placeItems: 'center', zIndex: 1000, padding: 16,
       }}>
         <div style={{
-          background: '#1e1e2f', padding: 24, borderRadius: 12,
-          maxWidth: 700, width: '100%', color: '#fff',
+          background: '#1e1e2f', padding: 20, borderRadius: 16,
+          maxWidth: 760, width: '100%', maxHeight: '92vh', overflowY: 'auto', color: '#fff',
         }}>
-          <h2>{isChooser ? 'Choose a Card (ካርድ ምረጥ)' : 'Waiting for opponent to choose…'}</h2>
-          <div style={{ display: 'flex', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
-            {offer.cards.map(card => (
+          <style>{CARD_CSS}</style>
+          <h2 style={{ textAlign: 'center' }}>{isChooser ? 'Choose a Card (ካርድ ምረጥ)' : 'Waiting for opponent to choose…'}</h2>
+          <div className="hand">
+            {offer.cards.map((card, i) => (
               <button
                 key={card.id}
+                className={`pc ${card.rarity}`}
+                style={{ animationDelay: `${i * 70}ms` }}
                 disabled={!isChooser}
                 onClick={() => pickCard(card.id)}
-                style={{
-                  flex: '1 1 200px', padding: 16, borderRadius: 8, textAlign: 'left',
-                  background: '#2a2a40', color: '#fff',
-                  border: `2px solid ${
-                    card.rarity === 'wild' ? '#ff6d00' :
-                    card.rarity === 'rare' ? '#7c4dff' : '#4caf50'
-                  }`,
-                  cursor: isChooser ? 'pointer' : 'default',
-                  opacity: isChooser ? 1 : 0.65,
-                }}
               >
-                <div style={{ fontWeight: 'bold', fontSize: 16 }}>{card.name_en}</div>
-                <div style={{ fontSize: 13, opacity: 0.8 }}>{card.name_am}</div>
-                <div style={{ fontSize: 11, textTransform: 'uppercase', marginTop: 4 }}>
-                  {card.rarity}
-                </div>
-                <div style={{ fontSize: 13, marginTop: 8 }}>{card.description_en}</div>
+                <span className="pc-rarity">{card.rarity}</span>
+                <span className="pc-icon">{iconFor(card)}</span>
+                <strong>{card.name_en}</strong>
+                {card.name_am && <small>{card.name_am}</small>}
+                <span className="pc-text">{card.description_en}</span>
               </button>
             ))}
           </div>
