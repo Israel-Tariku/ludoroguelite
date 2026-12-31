@@ -1,6 +1,7 @@
 // shared/cardPool.js — 26 cards (20 original + 6 new), expand after playtesting
 
 import { MORE_CARDS } from './moreCards.js';
+import { OLD_CARDS_AM } from './amharic.js';
 
 export const CARD_POOL = [
   // ---------- COMMON (60%) ----------
@@ -157,8 +158,8 @@ export const CARD_POOL = [
     id: 'twin_six', name_en: 'Twin Six', name_am: 'መንትያ ስድስት',
     rarity: 'rare', target: 'self', effect_type: 'next_event',
     effect: { force_next_roll: 6 },
-    description_en: 'Your next roll is forced to be a 6 (counts toward the 3-six rule).',
-    description_am: 'የሚቀጥለው ጣልህ በግድ 6 ይሆናል (የ3-ስድስት ደንብ ይቆጠራል)።',
+    description_en: "Your next roll is a 6. The price: this token slides back 3.",
+    description_am: '',
   },
   {
     id: 'tax_collector', name_en: 'Tax Collector', name_am: 'የግብር ሰብሳቢ',
@@ -192,6 +193,8 @@ export const CARD_POOL = [
   },
   ...MORE_CARDS,
 ];
+
+for (const c of CARD_POOL) if (OLD_CARDS_AM[c.id]) c.description_am = OLD_CARDS_AM[c.id];
 
 export function getCardById(id) {
   return CARD_POOL.find(c => c.id === id);

@@ -4,22 +4,17 @@ import { getLegalMoves, getBonusMoves, getCapturesAt } from './moves.js';
 import { drawThreeCards, applyCardEffect } from './cards.js';
 import { isHome, stepsTraveled } from './board.js';
 
-const COLOR_ORDER_2 = ['red', 'yellow'];
-const COLOR_ORDER_3 = ['red', 'green', 'blue'];
-const COLOR_ORDER_4 = ['red', 'green', 'yellow', 'blue'];
+// join order: the host is blue, then red, green, yellow
+const COLOR_ORDER = ['blue', 'red', 'green', 'yellow'];
 
 export function createGameState(players) {
-  const order =
-    players.length === 2 ? COLOR_ORDER_2 :
-    players.length === 3 ? COLOR_ORDER_3 :
-    COLOR_ORDER_4;
-
   return {
     phase: 'PLAYING',
     players: players.map((p, i) => ({
       id: p.id,
       name: p.name,
-      color: order[i],
+      color: COLOR_ORDER[i],
+      icon: p.icon,
       character: p.character,
       tokens: [0, 1, 2, 3].map(t => ({
         id: t,
@@ -163,52 +158,12 @@ function applyRollModifiers(state, player, value) {
       eff.rollsLeft -= 1;
     }
   }
-  return Math.max(0, Math.min(12, v));
+  return Math.max(0, Math.min(8, v));
 }
 
-export function moveToken(state, playerId, tokenId) {
-  if (state.winnerId) return { error: 'GAME_OVER' };
-  if (state.cardOffer) return { error: 'CARD_OFFER_PENDING' };
-  if (state.pendingTarget) return { error: 'TARGET_PENDING' };
-  if (state.pendingRollChoice) return { error: 'ROLL_CHOICE_PENDING' };
-  if (state.pendingBonusStep) return { error: 'BONUS_STEP_PENDING' };
-  if (state.turn.currentPlayerId !== playerId) return { error: 'NOT_YOUR_TURN' };
-  if (state.turn.diceValue === null) return { error: 'NO_ROLL' };
-
-  const player = state.players.find(p => p.id === playerId);
-  const token = player.tokens.find(t => t.id === tokenId);
-  const moves = getLegalMoves(state, playerId, state.turn.diceValue);
-  const legal = moves.find(m => m.tokenId === tokenId);
-  if (!legal) return { error: 'ILLEGAL_MOVE' };
-
-  const fromPos = { ...token.pos };
-  const rolledValue = state.turn.diceValue;
-
-  let finalPos = { ...legal.to };
-
-  const magnet = player.activeEffects.find(e => e.type === 'snap_to_star_within' && !e.consumed);
-  if (magnet && finalPos.zone === 'track') {
-    let bestStar = null;
-    let bestDist = 999;
-    for (const sIdx of STAR_CELLS) {
-      if (token.usedStars.includes(sIdx)) continue;
-      const dist = (sIdx - finalPos.index + TRACK_LENGTH) % TRACK_LENGTH;
-      if (dist <= magnet.value && dist > 0 && dist < bestDist) {
-        bestDist = dist;
-        bestStar = sIdx;
-      }
-    }
-    if (bestStar !== null) {
-      finalPos = { zone: 'track', index: bestStar };
-      magnet.consumed = true;
-    }
-  }
-
-  token.pos = finalPos;
-  for (const b of token.buffs) if (b.type === 'star_haven') b.consumed = true;
-  const reachedHome = finalPos.zone === 'home';
-
-  const captures = getCapturesAt(state, playerId, token.pos);
+// whoever arrives on a square knocks the other players' balls off it
+function applyCaptures(state, player, token) {
+  const captures = getCapturesAt(state, player.id, token.pos);
   const capturesNoBase = state.ruleBreaks.some(rb => rb.type === 'captures_no_base');
   let actualKnockouts = 0;
 
@@ -260,6 +215,63 @@ export function moveToken(state, playerId, tokenId) {
       player.activeEffects.push({ type: 'next_roll_delta', value: markBuff.capture_bonus || 2, min: 1, consumed: false });
     }
   }
+  captures.knockouts = actualKnockouts;
+  return captures;
+}
+
+// cards move balls too (forwards or back), so check every ball that changed square
+function playCard(state, playerId, tokenId, card, targetOpt) {
+  const all = state.players.flatMap(p => p.tokens.map(t => ({ p, t, before: JSON.stringify(t.pos) })));
+  applyCardEffect(state, playerId, tokenId, card, targetOpt);
+  const moved = all.filter(x => JSON.stringify(x.t.pos) !== x.before)
+    .sort((a, b) => (b.p.id === playerId) - (a.p.id === playerId));
+  for (const { p, t } of moved) if (t.pos.zone === 'track') applyCaptures(state, p, t);
+}
+
+export function moveToken(state, playerId, tokenId) {
+  if (state.winnerId) return { error: 'GAME_OVER' };
+  if (state.cardOffer) return { error: 'CARD_OFFER_PENDING' };
+  if (state.pendingTarget) return { error: 'TARGET_PENDING' };
+  if (state.pendingRollChoice) return { error: 'ROLL_CHOICE_PENDING' };
+  if (state.pendingBonusStep) return { error: 'BONUS_STEP_PENDING' };
+  if (state.turn.currentPlayerId !== playerId) return { error: 'NOT_YOUR_TURN' };
+  if (state.turn.diceValue === null) return { error: 'NO_ROLL' };
+
+  const player = state.players.find(p => p.id === playerId);
+  const token = player.tokens.find(t => t.id === tokenId);
+  const moves = getLegalMoves(state, playerId, state.turn.diceValue);
+  const legal = moves.find(m => m.tokenId === tokenId);
+  if (!legal) return { error: 'ILLEGAL_MOVE' };
+
+  const fromPos = { ...token.pos };
+  const rolledValue = state.turn.diceValue;
+
+  let finalPos = { ...legal.to };
+
+  const magnet = player.activeEffects.find(e => e.type === 'snap_to_star_within' && !e.consumed);
+  if (magnet && finalPos.zone === 'track') {
+    let bestStar = null;
+    let bestDist = 999;
+    for (const sIdx of STAR_CELLS) {
+      if (token.usedStars.includes(sIdx)) continue;
+      const dist = (sIdx - finalPos.index + TRACK_LENGTH) % TRACK_LENGTH;
+      if (dist <= magnet.value && dist > 0 && dist < bestDist) {
+        bestDist = dist;
+        bestStar = sIdx;
+      }
+    }
+    if (bestStar !== null) {
+      finalPos = { zone: 'track', index: bestStar };
+      magnet.consumed = true;
+    }
+  }
+
+  token.pos = finalPos;
+  for (const b of token.buffs) if (b.type === 'star_haven') b.consumed = true;
+  const reachedHome = finalPos.zone === 'home';
+
+  const captures = applyCaptures(state, player, token);
+  const actualKnockouts = captures.knockouts;
 
   const movedPayload = {
     playerId,
@@ -377,7 +389,11 @@ export function resolveCardOffer(state, playerId, cardId) {
   if (targetReq) {
     const options =
       targetReq === 'opponent'
-        ? state.players.filter(p => p.id !== playerId).map(p => ({ id: p.id, name: p.name, color: p.color }))
+        ? state.players
+            .filter(p => p.id !== playerId)
+            .filter(p => !(card.id === 'swap_closest' || card.fx?.some(f => f.op === 'foeAll')) ||
+              p.tokens.some(t => t.pos.zone === 'track' || t.pos.zone === 'home_column'))
+            .map(p => ({ id: p.id, name: p.name, color: p.color }))
         : getOpponentTokenOptions(state, playerId);
     // no valid target: the card fizzles instead of freezing the match
     if (options.length === 0) {
@@ -400,7 +416,7 @@ export function resolveCardOffer(state, playerId, cardId) {
     };
   }
 
-  applyCardEffect(state, playerId, offer.tokenId, card);
+  playCard(state, playerId, offer.tokenId, card);
   return {
     resolved: { playerId, cardId, card },
     ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
@@ -416,7 +432,7 @@ export function resolveCardTarget(state, playerId, targetId) {
   if (!valid) return { error: 'INVALID_TARGET' };
 
   state.pendingTarget = null;
-  applyCardEffect(state, playerId, pt.tokenId, pt.card, { targetId });
+  playCard(state, playerId, pt.tokenId, pt.card, { targetId });
   return {
     resolved: { playerId, cardId: pt.cardId, card: pt.card, targetId },
     ...checkHomeAndEndTurn(state, playerId, state.turn.diceValue),
@@ -425,6 +441,8 @@ export function resolveCardTarget(state, playerId, targetId) {
 
 function cardTargetRequirement(card) {
   if (card.fx) return card.pick;
+  if (card.id === 'bounce_back') return 'opponent_token';
+  if (card.target === 'chosen_opponent') return 'opponent';
   if (['heavy_feet', 'six_lock', 'truce', 'shared_fortune', 'streak_curse', 'star_blind', 'bounce_back', 'swap_closest', 'tax_collector'].includes(card.id)) {
     return 'opponent';
   }
@@ -443,7 +461,7 @@ function getOpponentTokenOptions(state, playerId) {
         playerId: p.id,
         playerName: p.name,
         tokenId: t.id,
-        label: `${p.name} token ${t.id + 1}`,
+        label: `${p.icon || ''} ${p.name}፦ ኳስ (${stepsTraveled(t, p.color)} እርምጃ የሄደ)`,
       });
     }
   }

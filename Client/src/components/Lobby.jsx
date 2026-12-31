@@ -1,6 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useGameStore } from '../store/gameStore';
 
+const FIRST = ['ጀግና', 'ፈጣን', 'ደፋር', 'ብልህ', 'ኃያል', 'ዕድለኛ', 'ቀልደኛ', 'ኩሩ', 'ንቁ', 'ጎበዝ', 'ደስተኛ', 'ሚስጥራዊ'];
+const SECOND = ['አንበሳ', 'ነብር', 'ንስር', 'ቀበሮ', 'ዝሆን', 'ጎሽ', 'ተኩላ', 'ዋልያ', 'ጭልፊት', 'ቀጭኔ', 'አዞ', 'ጉማሬ'];
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const ERRORS = {
+  ROOM_NOT_FOUND: 'ክፍሉ አልተገኘም።', ROOM_FULL: 'ክፍሉ ሞልቷል።',
+  GAME_STARTED: 'ጨዋታው ተጀምሯል።', NEED_AT_LEAST_2: 'ቢያንስ 2 ተጫዋች ያስፈልጋል።',
+};
+
 export function Lobby() {
   const store = useGameStore();
   const [name, setName] = useState('');
@@ -59,7 +67,7 @@ export function Lobby() {
           Players ({store.players.length}):
           <ul style={{ margin: '8px 0 0 0', paddingLeft: 20 }}>
             {store.players.map(p => (
-              <li key={p.id}>{p.name}</li>
+              <li key={p.id}>{p.icon} {p.name}</li>
             ))}
           </ul>
         </div>
@@ -85,6 +93,22 @@ export function Lobby() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 400 }}>
+      <div style={{ background: '#1e1e2f', border: '1px solid #444', borderRadius: 10, padding: 12, lineHeight: 1.7 }}>
+        <b>ይህ ሉዶ ከኃይል ካርዶች ጋር ነው! 🃏</b>
+        <div>⭐ ኳስህ ወርቃማ ኮከብ ላይ ካረፈ ካርድ ትመርጣለህ።</div>
+        <div>💥 ካርዶች ይረዱሃል ወይም ጠላትን ወደኋላ ይመልሳሉ።</div>
+        <div>🎲 6 ካላገኘህ የማግኘት ዕድልህ እየጨመረ ይሄዳል።</div>
+        <div>🏆 4ቱንም ኳሶች መሃል ያስገባ ያሸንፋል።</div>
+      </div>
+      {store.error && <div style={{ color: '#ff8a80' }}>{ERRORS[store.error] || store.error}</div>}
+
+      <button
+        type="button"
+        onClick={() => setName(`${pick(FIRST)} ${pick(SECOND)}`)}
+        style={{ padding: 10, borderRadius: 8, border: '1px solid #ffd700', background: '#2a2a40', color: '#fff', cursor: 'pointer' }}
+      >
+        🎲 ስም ፍጠርልኝ
+      </button>
       <input
         placeholder="Your name (ስምህ)"
         value={name}

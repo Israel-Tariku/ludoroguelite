@@ -24,6 +24,8 @@ const CARD_CSS = `
 @media (max-width: 520px) { .pc { flex-basis: 100%; max-width: none; min-height: 0; padding: 8px; gap: 3px; } .pc-icon { font-size: 26px; } }
 `;
 
+const RARITY_AM = { common: 'ተራ', rare: 'ብርቅ', wild: 'ኃያል' };
+
 export function CardOffer() {
   const offer = useGameStore(s => s.cardOffer);
   const pendingTarget = useGameStore(s => s.pendingTarget);
@@ -55,7 +57,7 @@ export function CardOffer() {
           maxWidth: 760, width: '100%', maxHeight: '92vh', overflowY: 'auto', color: '#fff',
         }}>
           <style>{CARD_CSS}</style>
-          <h2 style={{ textAlign: 'center' }}>{isChooser ? 'Choose a Card (ካርድ ምረጥ)' : 'Waiting for opponent to choose…'}</h2>
+          <h2 style={{ textAlign: 'center' }}>{isChooser ? 'ካርድ ምረጥ' : 'ተጫዋቹ እየመረጠ ነው…'}</h2>
           <div className="hand">
             {offer.cards.map((card, i) => (
               <button
@@ -65,11 +67,10 @@ export function CardOffer() {
                 disabled={!isChooser}
                 onClick={() => pickCard(card.id)}
               >
-                <span className="pc-rarity">{card.rarity}</span>
+                <span className="pc-rarity">{RARITY_AM[card.rarity]}</span>
                 <span className="pc-icon">{iconFor(card)}</span>
-                <strong>{card.name_en}</strong>
-                {card.name_am && <small>{card.name_am}</small>}
-                <span className="pc-text">{card.description_en}</span>
+                <strong>{card.name_am}</strong>
+                <span className="pc-text">{card.description_am}</span>
               </button>
             ))}
           </div>
@@ -81,7 +82,7 @@ export function CardOffer() {
                 color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer',
               }}
             >
-              Decline All (ሁሉንም ተወው)
+              ሁሉንም ተወው
             </button>
           )}
         </div>
@@ -103,8 +104,8 @@ export function CardOffer() {
         }}>
           <h2>
             {isChooser
-              ? `Pick a target for: ${pendingTarget.card?.name_en}`
-              : 'Waiting for opponent to pick a target…'}
+              ? `${pendingTarget.card?.name_am}፦ ዒላማ ምረጥ`
+              : 'ተጫዋቹ ዒላማ እየመረጠ ነው…'}
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
             {pendingTarget.options.map(opt => {
@@ -158,20 +159,14 @@ export function CardOffer() {
       }}>
         {card ? (
           <>
-            <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 4 }}>
-              {chooser?.name || 'Player'} picked
-            </div>
+            <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 4 }}>{chooser?.name} መረጠ</div>
             <div style={{ fontWeight: 'bold', fontSize: 18 }}>
-              {card.name_en} <span style={{ fontSize: 13, opacity: 0.75, fontWeight: 'normal' }}>• {card.rarity}</span>
+              {card.name_am} <span style={{ fontSize: 13, opacity: 0.75, fontWeight: 'normal' }}>• {RARITY_AM[card.rarity]}</span>
             </div>
-            <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 8 }}>{card.name_am}</div>
-            <div style={{ fontSize: 14 }}>{card.description_en}</div>
-            <div style={{ fontSize: 13, opacity: 0.75, marginTop: 4 }}>{card.description_am}</div>
+            <div style={{ fontSize: 14 }}>{card.description_am}</div>
           </>
         ) : (
-          <div style={{ fontWeight: 'bold' }}>
-            {chooser?.name || 'Player'} declined the card.
-          </div>
+          <div style={{ fontWeight: 'bold' }}>{chooser?.name} ካርዱን ተወው።</div>
         )}
         <style>{`
           @keyframes fadeBanner {

@@ -10,7 +10,7 @@ const PIPS = {
   6: [[25, 25], [75, 25], [25, 50], [75, 50], [25, 75], [75, 75]],
 };
 
-export function Dice({ value, rollId, onRoll, disabled }) {
+export function Dice({ value, rollId, onRoll, disabled, x, y }) {
   const [face, setFace] = useState(value || 1);
   const [rolling, setRolling] = useState(false);
   const setDiceSettled = useGameStore(s => s.setDiceSettled);
@@ -43,58 +43,28 @@ export function Dice({ value, rollId, onRoll, disabled }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rollId, setDiceSettled]);
 
-  const handleClick = () => {
-    if (disabled || rolling) return;
-    onRoll();
-  };
-
+  const active = !disabled && !rolling;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-      <div
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 12,
-          background: 'linear-gradient(145deg, #ffffff, #d8d8e8)',
-          boxShadow: rolling
-            ? '0 0 18px rgba(255, 215, 0, 0.7), inset 0 2px 4px rgba(255,255,255,0.8)'
-            : '0 4px 12px rgba(0,0,0,0.45), inset 0 2px 4px rgba(255,255,255,0.8)',
-          transform: rolling ? 'rotate(12deg) scale(1.06)' : 'rotate(0deg) scale(1)',
-          transition: 'transform 0.12s ease, box-shadow 0.2s ease',
-          position: 'relative',
-          userSelect: 'none',
-        }}
-      >
-        <svg viewBox="0 0 100 100" width="100%" height="100%">
-          {face !== 1 && !PIPS[face] && (
-            <text x="50" y="68" textAnchor="middle" fontSize="52" fontWeight="bold" fill="#1a1a2e">{face}</text>
-          )}
-          {(PIPS[face] || []).map(([cx, cy], i) => (
-            <circle key={i} cx={cx} cy={cy} r={9} fill="#1a1a2e" />
-          ))}
-        </svg>
-      </div>
-
-      <button
-        onClick={handleClick}
-        disabled={disabled || rolling}
-        style={{
-          padding: '10px 20px',
-          fontSize: 16,
-          fontWeight: 'bold',
-          borderRadius: 10,
-          border: 'none',
-          cursor: disabled || rolling ? 'not-allowed' : 'pointer',
-          background: disabled || rolling
-            ? '#3a3a4a'
-            : 'linear-gradient(135deg, #ffd700, #ff8c00)',
-          color: disabled || rolling ? '#888' : '#1a1a1a',
-          boxShadow: disabled || rolling ? 'none' : '0 4px 14px rgba(255,165,0,0.4)',
-          transition: 'all 0.15s ease',
-        }}
-      >
-        {rolling ? 'Rolling…' : 'Roll (ጣል)'}
-      </button>
-    </div>
+    <g
+      transform={`translate(${x - 26} ${y - 26})`}
+      onClick={() => active && onRoll()}
+      onKeyDown={e => active && (e.key === 'Enter' || e.key === ' ') && onRoll()}
+      role="button"
+      tabIndex={active ? 0 : -1}
+      aria-label="Roll the dice"
+      style={{ cursor: active ? 'pointer' : 'default' }}
+    >
+      <rect
+        width={52} height={52} rx={11} fill="#fff"
+        stroke={active ? '#ffd700' : '#888'} strokeWidth={active ? 4 : 2}
+        className={active ? 'die-ready' : undefined}
+      />
+      {!PIPS[face] && (
+        <text x={26} y={36} textAnchor="middle" fontSize={28} fontWeight="bold" fill="#1a1a2e">{face}</text>
+      )}
+      {(PIPS[face] || []).map(([cx, cy], i) => (
+        <circle key={i} cx={cx * 0.52} cy={cy * 0.52} r={4.6} fill="#1a1a2e" />
+      ))}
+    </g>
   );
 }

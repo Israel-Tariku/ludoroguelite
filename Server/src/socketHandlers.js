@@ -56,18 +56,10 @@ export function attachSocketHandlers(io, socket) {
     }
   });
 
-  socket.on('room:leave', ({ code, playerId } = {}, ack) => {
-    const room = getRoom(code);
-    if (!room?.players.some(p => p.id === playerId)) return ack?.({ ok: true });
-    socket.leave(code);
+  // player ids are visible to everyone, so also check the connection
+  const ownsSeat = (room, id) => room.players.some(p => p.id === id && p.socketId === socket.id);
 
-    if (playerId === room.hostId) {
-      io.to(code).emit('room:closed');
-      io.in(code).socketsLeave(code);
-      deleteRoom(code);
-      return ack?.({ ok: true });
-    }
-
+  const removeFromRoom = (room, code, playerId) => {
     room.players = room.players.filter(p => p.id !== playerId);
     io.to(code).emit('room:players', room.players);
     if (room.state) {
@@ -79,6 +71,31 @@ export function attachSocketHandlers(io, socket) {
         io.to(code).emit('game:state', room.state);
       }
     }
+  };
+
+  socket.on('room:kick', ({ code, playerId, targetId } = {}) => {
+    const room = getRoom(code);
+    if (!room || playerId !== room.hostId || targetId === room.hostId || !ownsSeat(room, playerId)) return;
+    const target = room.players.find(p => p.id === targetId);
+    if (!target) return;
+    io.to(target.socketId).emit('room:kicked');
+    io.in(target.socketId).socketsLeave(code);
+    removeFromRoom(room, code, targetId);
+  });
+
+  socket.on('room:leave', ({ code, playerId } = {}, ack) => {
+    const room = getRoom(code);
+    if (!room || !ownsSeat(room, playerId)) return ack?.({ ok: true });
+    socket.leave(code);
+
+    if (playerId === room.hostId) {
+      io.to(code).emit('room:closed');
+      io.in(code).socketsLeave(code);
+      deleteRoom(code);
+      return ack?.({ ok: true });
+    }
+
+    removeFromRoom(room, code, playerId);
     ack?.({ ok: true });
   });
 

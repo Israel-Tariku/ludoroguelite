@@ -10,6 +10,19 @@ function weightedRarity() {
   return 'wild';
 }
 
+// these could hurt the player who picked them, so they are no longer offered
+const RETIRED = ['double_or_nothing', 'gamblers_pact', 'rule_break_sixes', 'rule_break_capture', 'shifting_safe'];
+
+function isUseful(card, state, player) {
+  if (RETIRED.includes(card.id)) return false;
+  if (!player) return true;
+  const others = state.players.filter(p => p.id !== player.id);
+  const best = p => Math.max(-1, ...onBoard(p).map(t => stepsTraveled(t, p.color)));
+  if (card.id === 'swap_closest') return others.some(p => best(p) > best(player));
+  const attacksTokens = card.id === 'bounce_back' || card.fx?.some(f => f.op === 'foeBack' || f.op === 'foeAll');
+  return !attacksTokens || others.some(p => onBoard(p).length > 0);
+}
+
 export function drawThreeCards(state, player) {
   const extra = player?.activeEffects.find(e => e.type === 'extra_card_next_trigger' && !e.consumed);
   if (extra) extra.consumed = true;
@@ -19,7 +32,7 @@ export function drawThreeCards(state, player) {
   let guard = 0;
   while (drawn.length < count && guard++ < 100) {
     const rarity = weightedRarity();
-    const pool = CARD_POOL.filter(c => c.rarity === rarity && !used.has(c.id));
+    const pool = CARD_POOL.filter(c => c.rarity === rarity && !used.has(c.id) && isUseful(c, state, player));
     if (pool.length === 0) continue;
     const card = pool[Math.floor(Math.random() * pool.length)];
     used.add(card.id);
@@ -96,7 +109,12 @@ function applyFx(state, player, token, card, { targetId } = {}) {
 
   for (const { op, n } of hit ? card.fx : card.alt) {
     if (op === 'jump') moveBy(player, active, n);
-    else if (op === 'back') moveBy(player, active, -n);
+    else if (op === 'back' || op === 'tax_jump') moveBy(player, active, -n);
+    else if (op === 'tax') effect(player, 'next_roll_delta', { value: -n, min: 1 });
+    else if (op === 'back_rear') {
+      const t = byProgress(player, onBoard(player))[0];
+      if (t) moveBy(player, t, -n);
+    }
     else if (op === 'roll') effect(player, 'next_roll_delta', { value: n, min: 1 });
     else if (op === 'min') effect(player, 'min_next_roll', { value: n });
     else if (op === 'twice') effect(player, 'roll_twice');
@@ -108,10 +126,6 @@ function applyFx(state, player, token, card, { targetId } = {}) {
     else if (op === 'foeBack') {
       const t = foe.tokens.find(t => t.id === Number(foeTokenId));
       if (t) moveBy(foe, t, -n);
-    } else if (op === 'lead') {
-      const best = others.flatMap(p => onBoard(p).map(t => ({ p, t })))
-        .sort((a, b) => stepsTraveled(b.t, b.p.color) - stepsTraveled(a.t, a.p.color))[0];
-      if (best) moveBy(best.p, best.t, -n);
     } else if (op === 'rally') onBoard(player).forEach(t => moveBy(player, t, n));
     else if (op === 'lag') {
       const t = byProgress(player, onBoard(player))[0];
@@ -297,6 +311,8 @@ export function applyCardEffect(state, playerId, tokenId, card, targetOpt = {}) 
     }
 
     case 'twin_six':
+      // price for a guaranteed six: the token that drew it steps back
+      moveBy(player, token, -3);
       player.activeEffects.push({ type: 'force_next_roll', value: 6, consumed: false });
       break;
 

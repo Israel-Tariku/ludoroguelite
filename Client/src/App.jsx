@@ -4,7 +4,6 @@ import { useSocket } from './hooks/useSocket';
 import { useGameStore } from './store/gameStore';
 import { Lobby } from './components/Lobby';
 import { Board } from './components/Board';
-import { Dice } from './components/Dice';
 import { CardOffer } from './components/CardOffer';
 
 const PIPS = {
@@ -113,8 +112,7 @@ export default function App() {
       >
         {muted ? '🔇' : '🔊'}
       </button>
-      <Dice value={lastRoll?.rolled ?? state.turn.diceValue} rollId={lastRoll?.id} onRoll={roll} disabled={!canRoll} />
-      <Board />
+      <Board onRoll={roll} canRoll={canRoll} />
       <CardOffer />
 
       {/* Double-roll choice modal */}

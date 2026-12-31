@@ -21,9 +21,11 @@ export function LeaveButton() {
       });
       window.alert('Everyone else left. You are back in the waiting room.');
     };
+    const kicked = () => { window.alert('አስተናጋጁ ከጨዋታው አስወጥቶሃል።'); backToMenu(); };
+    socket.on('room:kicked', kicked);
     socket.on('room:closed', closed);
     socket.on('game:aborted', aborted);
-    return () => { socket.off('room:closed', closed); socket.off('game:aborted', aborted); };
+    return () => { socket.off('room:kicked', kicked); socket.off('room:closed', closed); socket.off('game:aborted', aborted); };
   }, [socket]);
 
   if (!roomCode) return null;

@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { STAR_CELLS, START_CELL } from '@shared/constants';
 import { sfx } from '../sound';
+import { Dice } from './Dice';
 import { HOP_MS } from '../timing';
 
 const CELL = 40;
@@ -181,7 +182,23 @@ function HopLayer({ onHopping }) {
   );
 }
 
-export function Board() {
+function PlayerSpot({ player, isTurn, isMe }) {
+  const slots = [0, 1, 2, 3].map(i => baseSlotPos(player.color, i));
+  const cx = slots.reduce((sum, p) => sum + p.cx, 0) / 4;
+  const cy = slots.reduce((sum, p) => sum + p.cy, 0) / 4;
+  const iconX = isTurn ? cx - 30 : cx;
+  return (
+    <g>
+      <circle cx={iconX} cy={cy} r={24} fill="#fff" stroke={isTurn ? '#ffd700' : '#999'} strokeWidth={3} />
+      <text x={iconX} y={cy + 10} textAnchor="middle" fontSize={28}>{player.icon}</text>
+      <text x={cx} y={cy + 46} textAnchor="middle" fontSize={13} fontWeight="bold" fill="#fff">
+        {player.name.slice(0, 12)}{isMe ? ' (you)' : ''}
+      </text>
+    </g>
+  );
+}
+
+export function Board({ onRoll, canRoll }) {
   const state = useGameStore(s => s.state);
   const playerId = useGameStore(s => s.playerId);
   const move = useGameStore(s => s.move);
@@ -386,6 +403,33 @@ export function Board() {
           );
         })}
 
+        {state.players.map(p => (
+          <PlayerSpot
+            key={p.id}
+            player={p}
+            isMe={p.id === playerId}
+            isTurn={p.id === state.turn.currentPlayerId}
+          />
+        ))}
+        {/* one die that moves with the turn, so its animation state is never lost */}
+        {(() => {
+          const current = state.players.find(p => p.id === state.turn.currentPlayerId);
+          if (!current) return null;
+          const slots = [0, 1, 2, 3].map(i => baseSlotPos(current.color, i));
+          const cx = slots.reduce((sum, p) => sum + p.cx, 0) / 4;
+          const cy = slots.reduce((sum, p) => sum + p.cy, 0) / 4;
+          const chance = Math.round(100 * Math.min(1, 1 / 6 + 0.1 * Math.floor((current.dryRolls || 0) / 3)));
+          return (
+            <>
+              <Dice
+                x={cx + 30} y={cy} onRoll={onRoll} disabled={!canRoll}
+                value={lastRoll?.rolled ?? state.turn.diceValue} rollId={lastRoll?.id}
+              />
+              <text x={cx} y={cy - 36} textAnchor="middle" fontSize={12} fill="#ffd700">6 chance: {chance}%</text>
+            </>
+          );
+        })()}
+        <style>{'@keyframes diepulse { 50% { stroke-opacity: .25; } } .die-ready { animation: diepulse .9s infinite; }'}</style>
         <HopLayer onHopping={setHopping} />
       </svg>
     </div>
