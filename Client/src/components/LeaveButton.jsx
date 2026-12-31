@@ -21,7 +21,7 @@ export function LeaveButton() {
       });
       window.alert('Everyone else left. You are back in the waiting room.');
     };
-    const kicked = () => { window.alert('አስተናጋጁ ከጨዋታው አስወጥቶሃል።'); backToMenu(); };
+    const kicked = () => { window.alert('ከጨዋታው በአስተናጋጅ ወጥተዋል።'); backToMenu(); };
     socket.on('room:kicked', kicked);
     socket.on('room:closed', closed);
     socket.on('game:aborted', aborted);

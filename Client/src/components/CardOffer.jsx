@@ -57,7 +57,7 @@ export function CardOffer() {
           maxWidth: 760, width: '100%', maxHeight: '92vh', overflowY: 'auto', color: '#fff',
         }}>
           <style>{CARD_CSS}</style>
-          <h2 style={{ textAlign: 'center' }}>{isChooser ? 'ካርድ ምረጥ' : 'ተጫዋቹ እየመረጠ ነው…'}</h2>
+          <h2 style={{ textAlign: 'center' }}>{isChooser ? 'ካርድ ይምረጡ' : 'ካርድ እየተመረጠ ነው…'}</h2>
           <div className="hand">
             {offer.cards.map((card, i) => (
               <button
@@ -82,7 +82,7 @@ export function CardOffer() {
                 color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer',
               }}
             >
-              ሁሉንም ተወው
+              ሁሉንም ይተዉ
             </button>
           )}
         </div>
@@ -104,8 +104,8 @@ export function CardOffer() {
         }}>
           <h2>
             {isChooser
-              ? `${pendingTarget.card?.name_am}፦ ዒላማ ምረጥ`
-              : 'ተጫዋቹ ዒላማ እየመረጠ ነው…'}
+              ? `${pendingTarget.card?.name_am}፦ ዒላማ ይምረጡ`
+              : 'ዒላማ እየተመረጠ ነው…'}
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
             {pendingTarget.options.map(opt => {
@@ -159,14 +159,14 @@ export function CardOffer() {
       }}>
         {card ? (
           <>
-            <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 4 }}>{chooser?.name} መረጠ</div>
+            <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 4 }}>{chooser?.name} መርጠዋል</div>
             <div style={{ fontWeight: 'bold', fontSize: 18 }}>
               {card.name_am} <span style={{ fontSize: 13, opacity: 0.75, fontWeight: 'normal' }}>• {RARITY_AM[card.rarity]}</span>
             </div>
             <div style={{ fontSize: 14 }}>{card.description_am}</div>
           </>
         ) : (
-          <div style={{ fontWeight: 'bold' }}>{chooser?.name} ካርዱን ተወው።</div>
+          <div style={{ fontWeight: 'bold' }}>{chooser?.name} ካርዱን ትተዋል።</div>
         )}
         <style>{`
           @keyframes fadeBanner {

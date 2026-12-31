@@ -193,7 +193,7 @@ export default function App() {
                 cursor: 'pointer',
               }}
             >
-              Back to Lobby (ወደ ሎቢ ተመለስ)
+              Back to Lobby (ወደ ሎቢ ይመለሱ)
             </button>
           </div>
         </div>

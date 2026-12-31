@@ -14,7 +14,7 @@ export function HostPanel() {
   if (!code || list[0]?.id !== playerId) return null;
 
   const kick = (p) => {
-    if (window.confirm(`${p.name} ይውጣ?`)) socket.emit('room:kick', { code, playerId, targetId: p.id });
+    if (window.confirm(`${p.name} ይውጡ?`)) socket.emit('room:kick', { code, playerId, targetId: p.id });
   };
   const button = { borderRadius: 8, border: '1px solid #ffd700', background: '#2a2a40', color: '#fff', cursor: 'pointer' };
 
@@ -28,7 +28,7 @@ export function HostPanel() {
           {list.slice(1).map(p => (
             <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, margin: '6px 0' }}>
               <span>{p.icon} {p.name}</span>
-              <button onClick={() => kick(p)} style={{ ...button, borderColor: '#e57373' }}>አስወጣ</button>
+              <button onClick={() => kick(p)} style={{ ...button, borderColor: '#e57373' }}>አስወጡ</button>
             </div>
           ))}
           {list.length < 2 && <span>ሌላ ተጫዋች የለም</span>}

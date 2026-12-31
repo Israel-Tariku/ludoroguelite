@@ -14,7 +14,7 @@ export function CharacterSelect({ onSelect }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h3>Choose Character (ባህርይ ምረጥ)</h3>
+      <h3>Choose Character (ባህርይ ይምረጡ)</h3>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {CHARACTERS.map(c => (
           <button

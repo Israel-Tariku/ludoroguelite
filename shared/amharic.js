@@ -15,26 +15,26 @@ export const NAMES_AM = {
 };
 
 export const FX_AM = {
-  jump: n => `ኳስህ +${n}`, back: n => `ኳስህ -${n}`, tax_jump: n => `ኳስህ -${n}`,
-  roll: n => `ዳይስህ +${n}`, tax: n => `ዳይስህ -${n}`, min: n => `ዳይስህ ቢያንስ ${n}`,
+  jump: n => `ኳስዎ +${n}`, back: n => `ኳስዎ -${n}`, tax_jump: n => `ኳስዎ -${n}`,
+  roll: n => `ዳይስዎ +${n}`, tax: n => `ዳይስዎ -${n}`, min: n => `ዳይስዎ ቢያንስ ${n}`,
   foeRoll: n => `የጠላት ዳይስ -${n}`, foeBack: n => `የጠላት ኳስ -${n}`, foeAll: n => `የጠላት ኳሶች -${n}`,
-  nosix: () => 'የጠላት 6 ይሰረዛል', lag: n => `የኋላ ኳስህ +${n}`, back_rear: n => `የኋላ ኳስህ -${n}`,
-  rally: n => `ኳሶችህ ሁሉ +${n}`, shield: () => 'ኳስህ አንዴ አይበላም', haven: n => `የኳስህ ቀጣይ ጉዞ +${n}`,
-  twice: () => 'ሁለቴ ጥለህ ምረጥ', launch: () => 'አንድ ኳስ አውጣ',
+  nosix: () => 'የጠላት 6 ይሰረዛል', lag: n => `የኋላ ኳስዎ +${n}`, back_rear: n => `የኋላ ኳስዎ -${n}`,
+  rally: n => `ኳሶችዎ ሁሉ +${n}`, shield: () => 'ኳስዎ አንዴ አይበላም', haven: n => `የኳስዎ ቀጣይ ጉዞ +${n}`,
+  twice: () => 'ሁለቴ ጥለው ይምረጡ', launch: () => 'አንድ ኳስ ያውጡ',
 };
 
-export const IF_AM = { last: 'መጨረሻ ከሆንክ', base: 'ቤት ኳስ ካለህ', luck: '50% ዕድል' };
+export const IF_AM = { last: 'መጨረሻ ከሆኑ', base: 'ቤት ኳስ ካለዎት', luck: '50% ዕድል' };
 
 export const OLD_CARDS_AM = {
-  loaded_roll: 'ዳይስህ ቢያንስ 3', second_wind: 'ሁለቴ ጥለህ ምረጥ', heavy_feet: 'የጠላት ዳይስ -1',
-  six_lock: 'የጠላት 6 ይሰረዛል', phantom_step: 'ኳስህ አንዴ አይበላም', star_surge: 'የሁሉም ዳይስ +1',
-  truce: 'ከአንድ ጠላት ጋር አንዴ አትበላሉም', shared_fortune: 'ጠላት +1፣ አንተ ቀጣይ 4 ካርድ',
-  mark_target: 'ኳስህ ጠላት ከበላ ዳይስህ +2', safe_haven: 'የኳስህ ቀጣይ ጉዞ +1', bounce_back: 'የጠላት ኳስ -3',
-  star_magnet: 'ኮከብ አጠገብ ከደረስክ ይስብሃል', lucky_escape: 'ሊበሉት ሲሉ ኳስህ +2 ይሸሻል',
-  streak_curse: 'ጠላት ሁለት 6 ከጣለ ተራው ይቃጠላል', double_or_nothing: 'የጠላት ኳስ +4 ወይም ወደ ቤት',
-  blood_rush: 'ዳይስህ +2', gamblers_pact: '3 ተራ፦ ዳይስ እጥፍ ወይም 0', star_blind: 'ጠላት ለጊዜው ካርድ አያገኝም',
+  loaded_roll: 'ዳይስዎ ቢያንስ 3', second_wind: 'ሁለቴ ጥለው ይምረጡ', heavy_feet: 'የጠላት ዳይስ -1',
+  six_lock: 'የጠላት 6 ይሰረዛል', phantom_step: 'ኳስዎ አንዴ አይበላም', star_surge: 'የሁሉም ዳይስ +1',
+  truce: 'ከአንድ ጠላት ጋር አንዴ አትበላሉም', shared_fortune: 'ጠላት +1፣ እርስዎ ቀጣይ 4 ካርድ',
+  mark_target: 'ኳስዎ ጠላት ከበላ ዳይስዎ +2', safe_haven: 'የኳስዎ ቀጣይ ጉዞ +1', bounce_back: 'የጠላት ኳስ -3',
+  star_magnet: 'ኮከብ አጠገብ ከደረሱ ይስብዎታል', lucky_escape: 'ሊበሉት ሲሉ ኳስዎ +2 ይሸሻል',
+  streak_curse: 'ለጠላት ሁለት 6 ከወጣ ተራቸው ይቃጠላል', double_or_nothing: 'የጠላት ኳስ +4 ወይም ወደ ቤት',
+  blood_rush: 'ዳይስዎ +2', gamblers_pact: '3 ተራ፦ ዳይስ እጥፍ ወይም 0', star_blind: 'ለጠላት ለጊዜው ካርድ አይሰጥም',
   rule_break_sixes: 'ሁለት 6 ተራ ያቃጥላል', shifting_safe: 'አንድ መጠለያ ወጥመድ ይሆናል',
-  swap_closest: 'ቀዳሚ ኳስህን ከጠላት ጋር ቀይር', twin_six: 'ዳይስህ 6፣ ኳስህ -3', tax_collector: 'ጠላት 6 ካልጣለ ተራው ያልፋል',
-  cursed_crown: 'ዳይስህ +1፤ የሚበላህ ዘውዱን ይወስዳል', rule_break_capture: 'ለአንድ ዙር ኳስ አይበላም',
-  fortunes_favor: 'ዳይስህ +1',
+  swap_closest: 'ቀዳሚ ኳስዎን ከጠላት ጋር ይቀይሩ', twin_six: 'ዳይስዎ 6፣ ኳስዎ -3', tax_collector: 'ለጠላት 6 ካልወጣ ተራቸው ያልፋል',
+  cursed_crown: 'ዳይስዎ +1፤ ከተበሉ ዘውዱ ወደ በላዎት ይሄዳል', rule_break_capture: 'ለአንድ ዙር ኳስ አይበላም',
+  fortunes_favor: 'ዳይስዎ +1',
 };

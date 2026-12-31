@@ -85,7 +85,7 @@ export function Lobby() {
             cursor: 'pointer',
           }}
         >
-          Start Game (ጨዋታ ጀምር)
+          Start Game (ጨዋታ ይጀምሩ)
         </button>
       </div>
     );
@@ -95,10 +95,10 @@ export function Lobby() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 400 }}>
       <div style={{ background: '#1e1e2f', border: '1px solid #444', borderRadius: 10, padding: 12, lineHeight: 1.7 }}>
         <b>ይህ ሉዶ ከኃይል ካርዶች ጋር ነው! 🃏</b>
-        <div>⭐ ኳስህ ወርቃማ ኮከብ ላይ ካረፈ ካርድ ትመርጣለህ።</div>
-        <div>💥 ካርዶች ይረዱሃል ወይም ጠላትን ወደኋላ ይመልሳሉ።</div>
-        <div>🎲 6 ካላገኘህ የማግኘት ዕድልህ እየጨመረ ይሄዳል።</div>
-        <div>🏆 4ቱንም ኳሶች መሃል ያስገባ ያሸንፋል።</div>
+        <div>⭐ ኳስዎ ወርቃማ ኮከብ ላይ ካረፈ ካርድ ይመርጣሉ።</div>
+        <div>💥 ካርዶች ይረዱዎታል ወይም ጠላትን ወደኋላ ይመልሳሉ።</div>
+        <div>🎲 6 ካላገኙ የማግኘት ዕድልዎ እየጨመረ ይሄዳል።</div>
+        <div>🏆 4ቱንም ኳሶች መሃል ያስገቡ ያሸንፋሉ።</div>
       </div>
       {store.error && <div style={{ color: '#ff8a80' }}>{ERRORS[store.error] || store.error}</div>}
 
@@ -107,10 +107,10 @@ export function Lobby() {
         onClick={() => setName(`${pick(FIRST)} ${pick(SECOND)}`)}
         style={{ padding: 10, borderRadius: 8, border: '1px solid #ffd700', background: '#2a2a40', color: '#fff', cursor: 'pointer' }}
       >
-        🎲 ስም ፍጠርልኝ
+        🎲 ስም ይፍጠሩልኝ
       </button>
       <input
-        placeholder="Your name (ስምህ)"
+        placeholder="Your name (ስምዎ)"
         value={name}
         onChange={e => setName(e.target.value)}
         style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#1e1e2f', color: '#fff' }}
@@ -129,7 +129,7 @@ export function Lobby() {
           cursor: 'pointer',
         }}
       >
-        Create Room (ክፍል ፍጠር)
+        Create Room (ክፍል ይፍጠሩ)
       </button>
 
       <div style={{ display: 'flex', gap: 8 }}>
@@ -150,7 +150,7 @@ export function Lobby() {
             cursor: 'pointer',
           }}
         >
-          Join (ተቀላልቀል)
+          Join (ይቀላቀሉ)
         </button>
       </div>
     </div>
