@@ -19,6 +19,8 @@ export function Lobby() {
   const store = useGameStore();
   const [name, setName] = useState('');
   const [joinCode, setJoinCode] = useState('');
+  const [showLocal, setShowLocal] = useState(false);
+  const [seats, setSeats] = useState(['', '']);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -137,6 +139,46 @@ export function Lobby() {
       >
         {t('Create Room', 'ክፍል ይፍጠሩ')}
       </button>
+
+      <button
+        onClick={() => setShowLocal(!showLocal)}
+        style={{ padding: 10, borderRadius: 10, border: '1px solid #ffd700', background: '#2a2a40', color: '#fff', cursor: 'pointer', fontWeight: 'bold' }}
+      >
+        📱 {t('Play on this device', 'በዚህ ስልክ ይጫወቱ')}
+      </button>
+      {showLocal && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#1e1e2f', border: '1px solid #444', borderRadius: 10, padding: 12 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {[2, 3, 4].map(n => (
+              <button
+                key={n}
+                onClick={() => setSeats(Array.from({ length: n }, (_, i) => seats[i] || ''))}
+                style={{
+                  flex: 1, padding: 8, borderRadius: 8, cursor: 'pointer', color: '#fff',
+                  border: '1px solid #ffd700', background: seats.length === n ? '#8a6d00' : '#2a2a40',
+                }}
+              >
+                {n} {t('players', 'ተጫዋች')}
+              </button>
+            ))}
+          </div>
+          {seats.map((seat, i) => (
+            <input
+              key={i}
+              placeholder={`${t('Player', 'ተጫዋች')} ${i + 1}`}
+              value={seat}
+              onChange={e => setSeats(seats.map((x, j) => (j === i ? e.target.value : x)))}
+              style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#2a2a40', color: '#fff' }}
+            />
+          ))}
+          <button
+            onClick={() => store.createLocal(seats.map(x => x.trim() || `${pick(FIRST)} ${pick(SECOND)}`))}
+            style={{ padding: 10, borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: 'linear-gradient(135deg, #ffd700, #ff8c00)', color: '#1a1a1a' }}
+          >
+            {t('Start Game', 'ጨዋታ ይጀምሩ')}
+          </button>
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 8 }}>
         <input

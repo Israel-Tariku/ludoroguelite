@@ -4,8 +4,8 @@ import { create } from 'zustand';
 let rollCount = 0;
 
 // per-tab, so a refresh keeps your seat
-const saveSession = ({ code, playerId }) =>
-  sessionStorage.setItem('ludo-session', JSON.stringify({ code, playerId }));
+const saveSession = ({ code, playerId }, local = false) =>
+  sessionStorage.setItem('ludo-session', JSON.stringify({ code, playerId, local }));
 
 export const useGameStore = create((set, get) => ({
   socket: null,
@@ -23,6 +23,8 @@ export const useGameStore = create((set, get) => ({
   gameOver: null,
   error: null,
   diceSettled: true,
+  local: false, // several players sharing this device
+  hostId: null,
 
   setSocket: (socket) => set({ socket }),
   setError: (error) => set({ error }),
@@ -31,6 +33,8 @@ export const useGameStore = create((set, get) => ({
   setState: (state) =>
     set({
       state,
+      // on a shared device, whoever's turn it is controls the screen
+      ...(get().local ? { playerId: state.turn.currentPlayerId } : {}),
       cardOffer: state.cardOffer,
       pendingTarget: state.pendingTarget,
       rollChoice: state.pendingRollChoice,
@@ -40,7 +44,8 @@ export const useGameStore = create((set, get) => ({
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem('ludo-session')); } catch { /* ignore */ }
     const code = get().roomCode || saved?.code;
-    const playerId = get().playerId || saved?.playerId;
+    const local = get().local || !!saved?.local;
+    const playerId = (local ? get().hostId : get().playerId) || saved?.playerId;
     if (!code || !playerId) return;
     get().socket.emit('room:rejoin', { code, playerId }, (res) => {
       if (res.error) {
@@ -48,7 +53,7 @@ export const useGameStore = create((set, get) => ({
         set({ roomCode: null, playerId: null, players: [], state: null, error: res.error });
         return;
       }
-      set({ roomCode: res.code, playerId: res.playerId, players: res.players });
+      set({ roomCode: res.code, playerId: res.playerId, players: res.players, local, hostId: local ? res.playerId : null });
     });
   },
   setPlayers: (players) => set({ players }),
@@ -90,6 +95,13 @@ export const useGameStore = create((set, get) => ({
       if (res.error) return set({ error: res.error });
       saveSession(res);
       set({ roomCode: res.code, playerId: res.playerId, players: res.players });
+    });
+  },
+  createLocal: (names) => {
+    get().socket.emit('room:createLocal', { names }, (res) => {
+      saveSession(res, true);
+      set({ roomCode: res.code, playerId: res.playerId, hostId: res.playerId, local: true, players: res.players });
+      get().startGame();
     });
   },
   startGame: () => {

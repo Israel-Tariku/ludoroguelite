@@ -104,7 +104,7 @@ export default function App() {
       <h1 style={{ marginTop: 0 }}>ሉዶ Roguelite</h1>
       <p>
         {t('Turn', 'ተራ')}: <b>{state.players.find(p => p.id === state.turn.currentPlayerId)?.name}</b>
-        {myTurn ? t(' (your turn)', ' (የእርስዎ ተራ)') : ''}
+        {myTurn && !useGameStore.getState().local ? t(' (your turn)', ' (የእርስዎ ተራ)') : ''}
       </p>
 
       <button

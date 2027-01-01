@@ -21,7 +21,7 @@ function attachSounds(socket) {
       if (count(s, 'base') > count(prev, 'base')) sfx.capture(wait);
       if (count(s, 'home') > count(prev, 'home')) sfx.home(wait);
       const turn = s.turn.currentPlayerId;
-      if (turn !== prev.turn.currentPlayerId && turn === useGameStore.getState().playerId) sfx.yourTurn(wait);
+      if (turn !== prev.turn.currentPlayerId && !useGameStore.getState().local && turn === useGameStore.getState().playerId) sfx.yourTurn(wait);
     }
     prev = s;
     wait = 0;

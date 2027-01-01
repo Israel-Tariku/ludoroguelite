@@ -20,6 +20,17 @@ export function attachSocketHandlers(io, socket) {
     ack?.({ code, playerId, players: room.players });
   });
 
+  // pass-and-play: every seat belongs to this one connection
+  socket.on('room:createLocal', ({ names } = {}, ack) => {
+    if (!Array.isArray(names) || names.length < 2 || names.length > 4) return;
+    const { code, playerId } = createRoom(String(names[0]), 'vanguard');
+    for (const name of names.slice(1)) joinRoom(code, String(name), 'vanguard');
+    const room = getRoom(code);
+    room.players.forEach(p => { p.socketId = socket.id; });
+    socket.join(code);
+    ack?.({ code, playerId, players: room.players });
+  });
+
   socket.on('room:join', ({ code, name, character }, ack) => {
     const res = joinRoom(code, name, character);
     if (res.error) return ack?.({ error: res.error });

@@ -13,7 +13,8 @@ export function HostPanel() {
   const [open, setOpen] = useState(false);
 
   const list = state?.players || players;
-  if (!code || list[0]?.id !== playerId) return null;
+  const local = useGameStore.getState().local;
+  if (local || !code || list[0]?.id !== playerId) return null;
 
   const kick = (p) => {
     if (window.confirm(t(`Remove ${p.name}?`, `${p.name} ይውጡ?`))) socket.emit('room:kick', { code, playerId, targetId: p.id });

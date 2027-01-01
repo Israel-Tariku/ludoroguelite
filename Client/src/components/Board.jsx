@@ -410,7 +410,7 @@ export function Board({ onRoll, canRoll }) {
           <PlayerSpot
             key={p.id}
             player={p}
-            isMe={p.id === playerId}
+            isMe={!useGameStore.getState().local && p.id === playerId}
             isTurn={p.id === state.turn.currentPlayerId}
           />
         ))}

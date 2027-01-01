@@ -11,7 +11,10 @@ export function LeaveButton() {
   const t = useT();
   const socket = useGameStore(s => s.socket);
   const roomCode = useGameStore(s => s.roomCode);
-  const playerId = useGameStore(s => s.playerId);
+  const seatId = useGameStore(s => s.playerId);
+  const local = useGameStore(s => s.local);
+  const hostId = useGameStore(s => s.hostId);
+  const playerId = local ? hostId : seatId;
 
   useEffect(() => {
     if (!socket) return;
@@ -33,7 +36,7 @@ export function LeaveButton() {
   if (!roomCode) return null;
 
   const leave = () => {
-    if (!window.confirm(tr('Leave? If you are the host, the game ends for everyone.', 'ይውጡ? አስተናጋጅ ከሆኑ ጨዋታው ለሁሉም ይዘጋል።'))) return;
+    if (!window.confirm(local ? tr('End this game?', 'ጨዋታው ይዘጋ?') : tr('Leave? If you are the host, the game ends for everyone.', 'ይውጡ? አስተናጋጅ ከሆኑ ጨዋታው ለሁሉም ይዘጋል።'))) return;
     socket.emit('room:leave', { code: roomCode, playerId }, backToMenu);
   };
 
