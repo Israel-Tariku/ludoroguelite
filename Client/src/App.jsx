@@ -100,12 +100,8 @@ export default function App() {
   const winner = gameOver ? state.players.find(p => p.id === gameOver.winnerId) : null;
 
   return (
-    <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
-      <h1 style={{ marginTop: 0 }}>ሉዶ Roguelite</h1>
-      <p>
-        {t('Turn', 'ተራ')}: <b>{state.players.find(p => p.id === state.turn.currentPlayerId)?.name}</b>
-        {myTurn && !useGameStore.getState().local ? t(' (your turn)', ' (የእርስዎ ተራ)') : ''}
-      </p>
+    <div className="game">
+      <h1>ሉዶ</h1>
 
       <button
         onClick={() => setMuted(toggleMuted())}
@@ -139,7 +135,7 @@ export default function App() {
                         onClick={() => chooseRoll(which)}
                         style={{
                           padding: 12, borderRadius: 10, background: '#2a2a40',
-                          border: '2px solid #ffd700', cursor: 'pointer',
+                          border: '2px solid #e0b84c', cursor: 'pointer',
                           color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
                         }}
                       >
@@ -166,7 +162,7 @@ export default function App() {
           <div style={{
             background: '#1e1e2f', padding: 32, borderRadius: 16,
             maxWidth: 460, width: '100%', color: '#fff', textAlign: 'center',
-            border: '3px solid #ffd700',
+            border: '3px solid #e0b84c',
             boxShadow: '0 0 40px rgba(255,215,0,0.5)',
           }}>
             <h1 style={{ margin: 0, fontSize: 36 }}>🏆 {t('Winner!', 'አሸናፊ!')}</h1>
@@ -190,7 +186,7 @@ export default function App() {
                 fontWeight: 'bold',
                 borderRadius: 10,
                 border: 'none',
-                background: 'linear-gradient(135deg, #ffd700, #ff8c00)',
+                background: 'linear-gradient(135deg, #e0b84c, #c9903f)',
                 color: '#1a1a1a',
                 cursor: 'pointer',
               }}

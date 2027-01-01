@@ -1,2 +1,18 @@
 * { box-sizing: border-box; }
-body { margin: 0; background: #1a1a2e; color: #eee; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #22242e; color: #e8e6e0; font-family: system-ui, sans-serif; }
+.game { padding: 12px 4px 76px; max-width: 620px; margin: 0 auto; }
+.game h1 { font-size: 20px; margin: 4px 8px 58px; }
+.table { position: relative; width: min(100%, 600px, max(320px, calc(100vh - 250px))); margin: 0 auto; padding: 72px 0; }
+.turn-bar { position: absolute; display: flex; align-items: center; gap: 10px; height: 64px; max-width: 70%; }
+.turn-bar.top { top: 2px; }
+.turn-bar.bottom { bottom: 2px; }
+.turn-bar.left { left: 8px; }
+.turn-bar.right { right: 8px; flex-direction: row-reverse; }
+.turn-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.die { width: 60px; height: 60px; flex: none; padding: 5px; border-radius: 14px; background: #f3f0e8; border: 3px solid #8b8d99;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.die-ready { border-color: #e0b84c; box-shadow: 0 0 0 4px rgba(224,184,76,.35); cursor: pointer; }
+.board-wrap { position: relative; }
+.board-wrap > svg { display: block; width: 100%; border-radius: 12px; touch-action: manipulation; }
+.hopper { position: absolute; left: 0; top: 0; width: 5%; height: 5%; display: none; pointer-events: none; will-change: transform; }
+.hopper > div { width: 100%; height: 100%; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 3px 4px rgba(0,0,0,.45); will-change: transform; }

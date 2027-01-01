@@ -1,70 +1,64 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 
 const PIPS = {
   1: [[50, 50]],
-  2: [[25, 25], [75, 75]],
-  3: [[25, 25], [50, 50], [75, 75]],
-  4: [[25, 25], [75, 25], [25, 75], [75, 75]],
-  5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]],
-  6: [[25, 25], [75, 25], [25, 50], [75, 50], [25, 75], [75, 75]],
+  2: [[27, 27], [73, 73]],
+  3: [[27, 27], [50, 50], [73, 73]],
+  4: [[27, 27], [73, 27], [27, 73], [73, 73]],
+  5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]],
+  6: [[27, 25], [73, 25], [27, 50], [73, 50], [27, 75], [73, 75]],
 };
+const SPIN_MS = 320;
 
-export function Dice({ value, rollId, onRoll, disabled, x, y }) {
+export function Dice({ value, rollId, onRoll, disabled }) {
   const [face, setFace] = useState(value || 1);
   const [rolling, setRolling] = useState(false);
   const setDiceSettled = useGameStore(s => s.setDiceSettled);
+  const ref = useRef(null);
 
   useEffect(() => {
     if (!value) {
-      // value can be cleared mid-spin (fast token tap): never stay "Rolling"
       setRolling(false);
       setDiceSettled(true);
       return;
     }
     setRolling(true);
-    let ticks = 0;
-    const maxTicks = 4; // 4 * 45ms = 180ms spin
-
-    const interval = setInterval(() => {
-      ticks++;
-      if (ticks >= maxTicks) {
-        clearInterval(interval);
-        setFace(value);
-        setRolling(false);
-        setDiceSettled(true); // unlock token glow + auto-move
-      } else {
-        setFace(1 + Math.floor(Math.random() * 6));
-      }
-    }, 45);
-
-    return () => clearInterval(interval);
+    // the tumble is a transform animation, so it stays smooth even while the page is busy
+    ref.current?.animate?.(
+      [
+        { transform: 'rotate(0deg) scale(1)' },
+        { transform: 'rotate(200deg) scale(1.22)', offset: 0.55 },
+        { transform: 'rotate(360deg) scale(1)' },
+      ],
+      { duration: SPIN_MS, easing: 'cubic-bezier(.3,.7,.4,1)' },
+    );
+    const flick = setInterval(() => setFace(1 + Math.floor(Math.random() * 6)), SPIN_MS / 4);
+    const done = setTimeout(() => {
+      clearInterval(flick);
+      setFace(value);
+      setRolling(false);
+      setDiceSettled(true);
+    }, SPIN_MS);
+    return () => { clearInterval(flick); clearTimeout(done); };
     // re-spin on every new roll, even if the number repeats
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rollId, setDiceSettled]);
 
   const active = !disabled && !rolling;
   return (
-    <g
-      transform={`translate(${x - 26} ${y - 26})`}
+    <button
+      ref={ref}
       onClick={() => active && onRoll()}
-      onKeyDown={e => active && (e.key === 'Enter' || e.key === ' ') && onRoll()}
-      role="button"
       tabIndex={active ? 0 : -1}
       aria-label="Roll the dice"
-      style={{ cursor: active ? 'pointer' : 'default' }}
+      className={active ? 'die die-ready' : 'die'}
     >
-      <rect
-        width={52} height={52} rx={11} fill="#fff"
-        stroke={active ? '#ffd700' : '#888'} strokeWidth={active ? 4 : 2}
-        className={active ? 'die-ready' : undefined}
-      />
-      {!PIPS[face] && (
-        <text x={26} y={36} textAnchor="middle" fontSize={28} fontWeight="bold" fill="#1a1a2e">{face}</text>
-      )}
-      {(PIPS[face] || []).map(([cx, cy], i) => (
-        <circle key={i} cx={cx * 0.52} cy={cy * 0.52} r={4.6} fill="#1a1a2e" />
-      ))}
-    </g>
+      <svg viewBox="0 0 100 100" width="100%" height="100%">
+        {PIPS[face]
+          ? PIPS[face].map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={10} fill="#2b2d3a" />)
+          : <text x={50} y={68} textAnchor="middle" fontSize={54} fontWeight="bold" fill="#2b2d3a">{face}</text>}
+      </svg>
+    </button>
   );
 }

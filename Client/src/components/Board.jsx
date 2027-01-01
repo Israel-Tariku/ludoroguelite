@@ -33,10 +33,10 @@ const HOME_COLUMNS = {
 };
 
 const YARDS = {
-  red:    { x: 0, y: 0, color: '#e53935', c1: '#ff7b7b', c2: '#b71c1c' },
-  green:  { x: 9, y: 0, color: '#43a047', c1: '#81c784', c2: '#1b5e20' },
-  yellow: { x: 9, y: 9, color: '#fdd835', c1: '#fff176', c2: '#f57f17' },
-  blue:   { x: 0, y: 9, color: '#1e88e5', c1: '#64b5f6', c2: '#0d47a1' },
+  red:    { x: 0, y: 0, color: '#c9676b', c1: '#d98a8d', c2: '#b5565b' },
+  green:  { x: 9, y: 0, color: '#6a9f78', c1: '#8dbb99', c2: '#588b67' },
+  yellow: { x: 9, y: 9, color: '#cfa955', c1: '#dfc27c', c2: '#b99342' },
+  blue:   { x: 0, y: 9, color: '#628bbb', c1: '#89abd2', c2: '#5079a8' },
 };
 
 const START_COLOR = {
@@ -124,18 +124,27 @@ function buildPath(from, to, color, tokenIndex) {
 }
 
 function sharedOffset(index, total) {
-  if (total <= 1) return { dx: 0, dy: 0, r: 10 };
+  if (total <= 1) return { dx: 0, dy: 0, r: 15 };
   const angle = (index / total) * Math.PI * 2;
-  const dist = total === 2 ? 5.5 : 6.5;
-  return { dx: Math.cos(angle) * dist, dy: Math.sin(angle) * dist, r: total === 2 ? 8.5 : 7.5 };
+  const dist = total === 2 ? 8 : 9.5;
+  return { dx: Math.cos(angle) * dist, dy: Math.sin(angle) * dist, r: total === 2 ? 12 : 10.5 };
 }
 
-// Draws the moving token by editing the SVG directly, without React re-renders
+// squares travelled by all four balls, as a share of the whole race
+function progressOf(player) {
+  const steps = player.tokens.reduce((sum, { pos }) => {
+    if (pos.zone === 'track') return sum + ((pos.index - START_CELL[player.color] + 52) % 52) + 1;
+    if (pos.zone === 'home_column') return sum + 52 + pos.index;
+    return sum + (pos.zone === 'home' ? 57 : 0);
+  }, 0);
+  return Math.round((100 * steps) / (4 * 57));
+}
+
+// The moving ball is its own element: the phone's graphics chip slides it, not our code
 function HopLayer({ onHopping }) {
   const lastMove = useGameStore(s => s.lastMove);
-  const hopRef = useRef(null);
-  const shadowRef = useRef(null);
-  const dotRef = useRef(null);
+  const moverRef = useRef(null);
+  const ballRef = useRef(null);
   const lastUid = useRef(lastMove?._uid);
 
   useLayoutEffect(() => {
@@ -144,64 +153,73 @@ function HopLayer({ onHopping }) {
     const player = useGameStore.getState().state?.players.find(p => p.id === lastMove.playerId);
     if (!player) return;
     const points = buildPath(lastMove.from, lastMove.to, player.color, lastMove.tokenId);
-    if (points.length < 2) return;
+    const mover = moverRef.current;
+    const ball = ballRef.current;
+    if (points.length < 2 || !mover.animate) return;
 
     onHopping({ playerId: player.id, tokenId: lastMove.tokenId });
-    const layer = hopRef.current;
-    layer.style.display = '';
-    dotRef.current.setAttribute('fill', `url(#token-${player.color})`);
-    const start = performance.now();
-    let step = 0;
-    let raf = 0;
+    const yard = YARDS[player.color];
+    ball.style.background = `radial-gradient(circle at 35% 30%, #fff, ${yard.c1} 35%, ${yard.c2})`;
+    mover.style.display = 'block';
+    const px = mover.parentElement.clientWidth / BOARD;
+    const half = mover.offsetWidth / 2;
+    const steps = points.length - 1;
+    const slide = mover.animate(
+      points.map(p => ({ transform: `translate3d(${p.cx * px - half}px, ${p.cy * px - half}px, 0)` })),
+      { duration: steps * HOP_MS, easing: 'linear', fill: 'forwards' },
+    );
+    const bounce = ball.animate(
+      [
+        { transform: 'translateY(0) scale(1)', easing: 'ease-out' },
+        { transform: 'translateY(-65%) scale(1.12)', easing: 'ease-in' },
+        { transform: 'translateY(0) scale(1)' },
+      ],
+      { duration: HOP_MS, iterations: steps },
+    );
+    const clicks = Array.from({ length: steps }, (_, i) => setTimeout(sfx.hop, (i + 1) * HOP_MS));
     const finish = () => {
-      layer.style.display = 'none';
+      mover.style.display = 'none';
       onHopping(null);
     };
-    const frame = (now) => {
-      const t = Math.max(0, now - start) / HOP_MS;
-      const i = Math.floor(t);
-      while (step < Math.min(i, points.length - 1)) { step++; sfx.hop(); }
-      if (i >= points.length - 1) return finish();
-      const f = t - i;
-      const a = points[i];
-      const b = points[i + 1];
-      const lift = Math.sin(Math.PI * f) * 16;
-      layer.setAttribute('transform', `translate(${a.cx + (b.cx - a.cx) * f} ${a.cy + (b.cy - a.cy) * f})`);
-      dotRef.current.setAttribute('cy', -lift);
-      shadowRef.current.setAttribute('rx', 10 - lift / 4);
-      raf = requestAnimationFrame(frame);
+    slide.onfinish = finish;
+    return () => {
+      clicks.forEach(clearTimeout);
+      slide.onfinish = null;
+      slide.cancel();
+      bounce.cancel();
+      finish();
     };
-    frame(start);
-    return () => { cancelAnimationFrame(raf); finish(); };
   }, [lastMove]);
 
   return (
-    <g ref={hopRef} style={{ display: 'none', pointerEvents: 'none' }}>
-      <ellipse ref={shadowRef} cy={9} rx={10} ry={4} fill="#000" opacity={0.35} />
-      <circle ref={dotRef} r={11.5} stroke="#fff" strokeWidth={2} />
-    </g>
+    <div ref={moverRef} className="hopper">
+      <div ref={ballRef} />
+    </div>
   );
 }
 
 function PlayerSpot({ player, isTurn, isMe }) {
   const t = useT();
-  const slots = [0, 1, 2, 3].map(i => baseSlotPos(player.color, i));
-  const cx = slots.reduce((sum, p) => sum + p.cx, 0) / 4;
-  const cy = slots.reduce((sum, p) => sum + p.cy, 0) / 4;
-  const iconX = isTurn ? cx - 30 : cx;
+  const yard = YARDS[player.color];
+  const cx = (yard.x + 3) * CELL;
+  const cy = (yard.y + 3) * CELL;
+  const progress = progressOf(player);
+  const home = player.tokens.filter(x => x.pos.zone === 'home').length;
   return (
-    <g>
-      <circle cx={iconX} cy={cy} r={24} fill="#fff" stroke={isTurn ? '#ffd700' : '#999'} strokeWidth={3} />
-      <text x={iconX} y={cy + 10} textAnchor="middle" fontSize={28}>{player.icon}</text>
-      <text x={cx} y={cy + 46} textAnchor="middle" fontSize={13} fontWeight="bold" fill="#fff">
-        {player.name.slice(0, 12)}{isMe ? t(' (you)', ' (እርስዎ)') : ''}
+    <g style={{ pointerEvents: 'none' }}>
+      <text x={cx} y={cy - 30} textAnchor="middle" fontSize={30}>{player.icon}</text>
+      <text x={cx} y={cy + 6} textAnchor="middle" fontSize={30} fontWeight="bold" fill={isTurn ? '#a87c12' : '#2b2d3a'}>{progress}%</text>
+      <rect x={cx - 40} y={cy + 14} width={80} height={9} rx={4.5} fill="#d5d1c6" />
+      <rect x={cx - 40} y={cy + 14} width={(80 * progress) / 100} height={9} rx={4.5} fill={yard.c2} />
+      <text x={cx} y={cy + 42} textAnchor="middle" fontSize={15} fontWeight="bold" fill="#2b2d3a">
+        {player.name.slice(0, 11)}{isMe ? ' ★' : ''}
       </text>
+      <text x={cx} y={cy + 60} textAnchor="middle" fontSize={14} fill="#555a6b">{t('Home', 'ገብተዋል')} {home}/4</text>
     </g>
   );
 }
 
 export function Board({ onRoll, canRoll }) {
-  const tl = useT();
   const state = useGameStore(s => s.state);
   const playerId = useGameStore(s => s.playerId);
   const move = useGameStore(s => s.move);
@@ -237,8 +255,8 @@ export function Board({ onRoll, canRoll }) {
     <g key={idxKey} visibility={hopping?.playerId === p.id && hopping?.tokenId === t.id ? 'hidden' : undefined}>
       {canMove && showGlow && (
         <circle
-          cx={cx} cy={cy} r={r + 4.5}
-          fill="none" stroke="#ffd700" strokeWidth={2.2} opacity={0.95}
+          cx={cx} cy={cy} r={r + 5}
+          fill="none" stroke="#e0b84c" strokeWidth={4}
         />
       )}
       {canBonus && (
@@ -249,31 +267,33 @@ export function Board({ onRoll, canRoll }) {
           <animate attributeName="r" values={`${r + 3};${r + 8};${r + 3}`} dur="0.9s" repeatCount="indefinite" />
         </circle>
       )}
+      <circle cx={cx} cy={cy} r={r + 1.5} fill="#fff" stroke="#2b2d3a" strokeWidth={1.5} />
       <circle
-        cx={cx} cy={cy} r={r}
-        fill={`url(#token-${p.color})`}
-        stroke={canBonus ? '#00e5ff' : canMove ? '#ffd700' : 'rgba(0,0,0,0.65)'}
-        strokeWidth={canBonus ? 3 : canMove ? 2.5 : 1.3}
+        cx={cx} cy={cy} r={canMove || canBonus ? 23 : r}
+        fill="transparent"
         style={{ cursor: canMove || canBonus ? 'pointer' : 'default' }}
         onClick={() => {
           if (canBonus) return takeBonusStep(t.id);
           if (canMove) return move(t.id);
         }}
       />
+      <circle cx={cx} cy={cy} r={r - 2} fill={`url(#token-${p.color})`} style={{ pointerEvents: 'none' }} />
     </g>
   );
 
+  const current = state.players.find(p => p.id === state.turn.currentPlayerId);
+  const corner = current ? YARDS[current.color] : YARDS.blue;
+
   return (
-    <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}>
+    <div className="table">
+      {/* the die sits just outside the box of whoever's turn it is */}
+      <div className={`turn-bar ${corner.y ? 'bottom' : 'top'} ${corner.x ? 'right' : 'left'}`}>
+        <Dice onRoll={onRoll} disabled={!canRoll} value={lastRoll?.rolled ?? state.turn.diceValue} rollId={lastRoll?.id} />
+        <span className="turn-name" style={{ color: corner.c1 }}>{current?.icon} {current?.name}</span>
+      </div>
+      <div className="board-wrap">
       <svg
         viewBox={`0 0 ${BOARD} ${BOARD}`}
-        style={{
-          width: '100%',
-          maxWidth: 600,
-          borderRadius: 16,
-          boxShadow: '0 12px 40px rgba(0,0,0,0.6)',
-          background: '#141425',
-        }}
       >
         <defs>
           {Object.entries(YARDS).map(([color, y]) => (
@@ -291,7 +311,7 @@ export function Board({ onRoll, canRoll }) {
           ))}
         </defs>
 
-        <rect x={0} y={0} width={BOARD} height={BOARD} fill="#1c1c30" rx={16} />
+        <rect x={0} y={0} width={BOARD} height={BOARD} fill="#3a3d4c" rx={16} />
 
         {Object.entries(YARDS).map(([color, y]) => (
           <g key={color}>
@@ -299,8 +319,7 @@ export function Board({ onRoll, canRoll }) {
             <rect
               x={y.x * CELL + 0.75 * CELL} y={y.y * CELL + 0.75 * CELL}
               width={4.5 * CELL} height={4.5 * CELL}
-              fill="#121220" opacity={0.88} rx={14}
-              stroke="rgba(255,255,255,0.15)" strokeWidth={2}
+              fill="#efece4" rx={18}
             />
           </g>
         ))}
@@ -310,14 +329,14 @@ export function Board({ onRoll, canRoll }) {
           const isStar = STAR_CELLS.includes(i);
           const isStart = START_COLOR[i] !== undefined;
           const isTrap = state.ruleBreaks.some(rb => rb.type === 'random_safe_trap' && rb.cell === i);
-          const fill = isTrap ? '#7b1fa2' : isStar ? '#ffd700' : isStart ? START_COLOR[i] : '#eaeaf5';
+          const fill = isTrap ? '#8a6aa8' : isStar ? '#e8cf8a' : isStart ? START_COLOR[i] : '#efece4';
           return (
             <rect
               key={i}
               x={cx - CELL / 2 + 2.5} y={cy - CELL / 2 + 2.5}
               width={CELL - 5} height={CELL - 5} rx={6}
               fill={fill}
-              stroke={isStar ? '#b8860b' : 'rgba(0,0,0,0.25)'}
+              stroke={isStar ? '#a8873a' : 'rgba(0,0,0,0.2)'}
               strokeWidth={isStar ? 2.2 : 1.2}
             />
           );
@@ -356,7 +375,7 @@ export function Board({ onRoll, canRoll }) {
                 const pos = baseSlotPos(p.color, t.id);
                 const canMove = myTurn && p.id === playerId && legalMoves.some(m => m.tokenId === t.id);
                 const canBonus = myBonusPending && bonusOptions.some(m => m.tokenId === t.id);
-                return renderToken(p, t, pos.cx, pos.cy, canMove || canBonus ? 11.5 : 10, canMove, canBonus, `${p.id}-base-${t.id}`, true);
+                return renderToken(p, t, pos.cx, pos.cy, canMove || canBonus ? 19 : 17, canMove, canBonus, `${p.id}-base-${t.id}`, true);
               })}
             </g>
           );
@@ -369,7 +388,7 @@ export function Board({ onRoll, canRoll }) {
             <g key={`home-${p.id}`}>
               {homeTokens.map(t => {
                 const pos = homeSlotPos(p.color, t.id);
-                return renderToken(p, t, pos.cx, pos.cy, 7.5, false, false, `${p.id}-home-${t.id}`, false);
+                return renderToken(p, t, pos.cx, pos.cy, 10, false, false, `${p.id}-home-${t.id}`, false);
               })}
             </g>
           );
@@ -385,7 +404,7 @@ export function Board({ onRoll, canRoll }) {
             const { player: p, token: t } = first;
             const canMove = myTurn && p.id === playerId && legalMoves.some(m => m.tokenId === t.id);
             const canBonus = myBonusPending && bonusOptions.some(m => m.tokenId === t.id);
-            return renderToken(p, t, center.cx, center.cy, canMove || canBonus ? 11.5 : 10, canMove, canBonus, `${p.id}-${t.id}`, true);
+            return renderToken(p, t, center.cx, center.cy, canMove || canBonus ? 16.5 : 15, canMove, canBonus, `${p.id}-${t.id}`, true);
           }
 
           return (
@@ -397,8 +416,8 @@ export function Board({ onRoll, canRoll }) {
                 return renderToken(p, t, center.cx + dx, center.cy + dy, canBonus ? r + 1.5 : r, canMove, canBonus, `${p.id}-${t.id}`, false);
               })}
               <g transform={`translate(${center.cx + 11}, ${center.cy - 10})`}>
-                <circle r={7} fill="#1a1a2e" stroke="#ffd700" strokeWidth={1.5} />
-                <text textAnchor="middle" dy="3" fontSize="9" fontWeight="bold" fill="#ffd700">
+                <circle r={7} fill="#1a1a2e" stroke="#e0b84c" strokeWidth={1.5} />
+                <text textAnchor="middle" dy="3" fontSize="9" fontWeight="bold" fill="#e0b84c">
                   {total}
                 </text>
               </g>
@@ -414,27 +433,9 @@ export function Board({ onRoll, canRoll }) {
             isTurn={p.id === state.turn.currentPlayerId}
           />
         ))}
-        {/* one die that moves with the turn, so its animation state is never lost */}
-        {(() => {
-          const current = state.players.find(p => p.id === state.turn.currentPlayerId);
-          if (!current) return null;
-          const slots = [0, 1, 2, 3].map(i => baseSlotPos(current.color, i));
-          const cx = slots.reduce((sum, p) => sum + p.cx, 0) / 4;
-          const cy = slots.reduce((sum, p) => sum + p.cy, 0) / 4;
-          const chance = Math.round(100 * Math.min(1, 1 / 6 + 0.1 * Math.floor((current.dryRolls || 0) / 3)));
-          return (
-            <>
-              <Dice
-                x={cx + 30} y={cy} onRoll={onRoll} disabled={!canRoll}
-                value={lastRoll?.rolled ?? state.turn.diceValue} rollId={lastRoll?.id}
-              />
-              <text x={cx} y={cy - 36} textAnchor="middle" fontSize={12} fill="#ffd700">{tl('6 chance', 'የ6 ዕድል')}: {chance}%</text>
-            </>
-          );
-        })()}
-        <style>{'@keyframes diepulse { 50% { stroke-opacity: .25; } } .die-ready { animation: diepulse .9s infinite; }'}</style>
-        <HopLayer onHopping={setHopping} />
       </svg>
+      <HopLayer onHopping={setHopping} />
+      </div>
     </div>
   );
 }

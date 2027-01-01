@@ -1,1 +1,1 @@
-export const HOP_MS = 65; // time per square while a token hops
+export const HOP_MS = 120; // time per square: a steady, readable beat

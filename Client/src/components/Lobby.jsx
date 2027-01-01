@@ -52,14 +52,14 @@ export function Lobby() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 440 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <h3 style={{ margin: 0 }}>
-            {t('Room', 'ክፍል')}: <span style={{ color: '#ffd700' }}>{store.roomCode}</span>
+            {t('Room', 'ክፍል')}: <span style={{ color: '#e0b84c' }}>{store.roomCode}</span>
           </h3>
           <button
             onClick={handleCopy}
             style={{
               padding: '6px 12px',
               borderRadius: 8,
-              border: '1px solid #ffd700',
+              border: '1px solid #e0b84c',
               background: copied ? '#2e7d32' : '#2a2a40',
               color: '#fff',
               cursor: 'pointer',
@@ -88,7 +88,7 @@ export function Lobby() {
             fontWeight: 'bold',
             borderRadius: 10,
             border: 'none',
-            background: 'linear-gradient(135deg, #ffd700, #ff8c00)',
+            background: 'linear-gradient(135deg, #e0b84c, #c9903f)',
             color: '#1a1a1a',
             cursor: 'pointer',
           }}
@@ -113,7 +113,7 @@ export function Lobby() {
       <button
         type="button"
         onClick={() => setName(`${pick(FIRST)} ${pick(SECOND)}`)}
-        style={{ padding: 10, borderRadius: 8, border: '1px solid #ffd700', background: '#2a2a40', color: '#fff', cursor: 'pointer' }}
+        style={{ padding: 10, borderRadius: 8, border: '1px solid #e0b84c', background: '#2a2a40', color: '#fff', cursor: 'pointer' }}
       >
         🎲 {t('Random name', 'ስም ይፍጠሩልኝ')}
       </button>
@@ -132,7 +132,7 @@ export function Lobby() {
           fontWeight: 'bold',
           borderRadius: 10,
           border: 'none',
-          background: 'linear-gradient(135deg, #ffd700, #ff8c00)',
+          background: 'linear-gradient(135deg, #e0b84c, #c9903f)',
           color: '#1a1a1a',
           cursor: 'pointer',
         }}
@@ -142,7 +142,7 @@ export function Lobby() {
 
       <button
         onClick={() => setShowLocal(!showLocal)}
-        style={{ padding: 10, borderRadius: 10, border: '1px solid #ffd700', background: '#2a2a40', color: '#fff', cursor: 'pointer', fontWeight: 'bold' }}
+        style={{ padding: 10, borderRadius: 10, border: '1px solid #e0b84c', background: '#2a2a40', color: '#fff', cursor: 'pointer', fontWeight: 'bold' }}
       >
         📱 {t('Play on this device', 'በዚህ ስልክ ይጫወቱ')}
       </button>
@@ -155,7 +155,7 @@ export function Lobby() {
                 onClick={() => setSeats(Array.from({ length: n }, (_, i) => seats[i] || ''))}
                 style={{
                   flex: 1, padding: 8, borderRadius: 8, cursor: 'pointer', color: '#fff',
-                  border: '1px solid #ffd700', background: seats.length === n ? '#8a6d00' : '#2a2a40',
+                  border: '1px solid #e0b84c', background: seats.length === n ? '#8a6d00' : '#2a2a40',
                 }}
               >
                 {n} {t('players', 'ተጫዋች')}
@@ -173,7 +173,7 @@ export function Lobby() {
           ))}
           <button
             onClick={() => store.createLocal(seats.map(x => x.trim() || `${pick(FIRST)} ${pick(SECOND)}`))}
-            style={{ padding: 10, borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: 'linear-gradient(135deg, #ffd700, #ff8c00)', color: '#1a1a1a' }}
+            style={{ padding: 10, borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: 'linear-gradient(135deg, #e0b84c, #c9903f)', color: '#1a1a1a' }}
           >
             {t('Start Game', 'ጨዋታ ይጀምሩ')}
           </button>
