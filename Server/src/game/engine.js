@@ -13,7 +13,8 @@ export function createGameState(players) {
     players: players.map((p, i) => ({
       id: p.id,
       name: p.name,
-      color: COLOR_ORDER[i],
+      // two players sit opposite each other
+      color: (players.length === 2 ? ['blue', 'green'] : COLOR_ORDER)[i],
       icon: p.icon,
       character: p.character,
       tokens: [0, 1, 2, 3].map(t => ({
@@ -461,6 +462,7 @@ function getOpponentTokenOptions(state, playerId) {
         playerId: p.id,
         playerName: p.name,
         tokenId: t.id,
+        labelEn: `${p.icon || ''} ${p.name}: ball (${stepsTraveled(t, p.color)} squares along)`,
         label: `${p.icon || ''} ${p.name}፦ ኳስ (${stepsTraveled(t, p.color)} እርምጃ የሄደ)`,
       });
     }

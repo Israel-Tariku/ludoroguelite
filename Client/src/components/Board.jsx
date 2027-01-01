@@ -1,3 +1,4 @@
+import { useT } from '../lang';
 import { useLayoutEffect, useState, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { STAR_CELLS, START_CELL } from '@shared/constants';
@@ -183,6 +184,7 @@ function HopLayer({ onHopping }) {
 }
 
 function PlayerSpot({ player, isTurn, isMe }) {
+  const t = useT();
   const slots = [0, 1, 2, 3].map(i => baseSlotPos(player.color, i));
   const cx = slots.reduce((sum, p) => sum + p.cx, 0) / 4;
   const cy = slots.reduce((sum, p) => sum + p.cy, 0) / 4;
@@ -192,13 +194,14 @@ function PlayerSpot({ player, isTurn, isMe }) {
       <circle cx={iconX} cy={cy} r={24} fill="#fff" stroke={isTurn ? '#ffd700' : '#999'} strokeWidth={3} />
       <text x={iconX} y={cy + 10} textAnchor="middle" fontSize={28}>{player.icon}</text>
       <text x={cx} y={cy + 46} textAnchor="middle" fontSize={13} fontWeight="bold" fill="#fff">
-        {player.name.slice(0, 12)}{isMe ? ' (you)' : ''}
+        {player.name.slice(0, 12)}{isMe ? t(' (you)', ' (እርስዎ)') : ''}
       </text>
     </g>
   );
 }
 
 export function Board({ onRoll, canRoll }) {
+  const tl = useT();
   const state = useGameStore(s => s.state);
   const playerId = useGameStore(s => s.playerId);
   const move = useGameStore(s => s.move);
@@ -425,7 +428,7 @@ export function Board({ onRoll, canRoll }) {
                 x={cx + 30} y={cy} onRoll={onRoll} disabled={!canRoll}
                 value={lastRoll?.rolled ?? state.turn.diceValue} rollId={lastRoll?.id}
               />
-              <text x={cx} y={cy - 36} textAnchor="middle" fontSize={12} fill="#ffd700">6 chance: {chance}%</text>
+              <text x={cx} y={cy - 36} textAnchor="middle" fontSize={12} fill="#ffd700">{tl('6 chance', 'የ6 ዕድል')}: {chance}%</text>
             </>
           );
         })()}

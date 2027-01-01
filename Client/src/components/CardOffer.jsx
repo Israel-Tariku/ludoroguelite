@@ -1,3 +1,4 @@
+import { useT } from '../lang';
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 
@@ -24,9 +25,11 @@ const CARD_CSS = `
 @media (max-width: 520px) { .pc { flex-basis: 100%; max-width: none; min-height: 0; padding: 8px; gap: 3px; } .pc-icon { font-size: 26px; } }
 `;
 
+const RARITY_EN = { common: 'common', rare: 'rare', wild: 'wild' };
 const RARITY_AM = { common: 'ተራ', rare: 'ብርቅ', wild: 'ኃያል' };
 
 export function CardOffer() {
+  const t = useT();
   const offer = useGameStore(s => s.cardOffer);
   const pendingTarget = useGameStore(s => s.pendingTarget);
   const playerId = useGameStore(s => s.playerId);
@@ -57,7 +60,7 @@ export function CardOffer() {
           maxWidth: 760, width: '100%', maxHeight: '92vh', overflowY: 'auto', color: '#fff',
         }}>
           <style>{CARD_CSS}</style>
-          <h2 style={{ textAlign: 'center' }}>{isChooser ? 'ካርድ ይምረጡ' : 'ካርድ እየተመረጠ ነው…'}</h2>
+          <h2 style={{ textAlign: 'center' }}>{isChooser ? t('Choose a card', 'ካርድ ይምረጡ') : t('Opponent is choosing…', 'ካርድ እየተመረጠ ነው…')}</h2>
           <div className="hand">
             {offer.cards.map((card, i) => (
               <button
@@ -67,10 +70,10 @@ export function CardOffer() {
                 disabled={!isChooser}
                 onClick={() => pickCard(card.id)}
               >
-                <span className="pc-rarity">{RARITY_AM[card.rarity]}</span>
+                <span className="pc-rarity">{t(RARITY_EN[card.rarity], RARITY_AM[card.rarity])}</span>
                 <span className="pc-icon">{iconFor(card)}</span>
-                <strong>{card.name_am}</strong>
-                <span className="pc-text">{card.description_am}</span>
+                <strong>{t(card.name_en, card.name_am)}</strong>
+                <span className="pc-text">{t(card.description_en, card.description_am)}</span>
               </button>
             ))}
           </div>
@@ -82,7 +85,7 @@ export function CardOffer() {
                 color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer',
               }}
             >
-              ሁሉንም ይተዉ
+              {t('Skip all', 'ሁሉንም ይተዉ')}
             </button>
           )}
         </div>
@@ -104,8 +107,8 @@ export function CardOffer() {
         }}>
           <h2>
             {isChooser
-              ? `${pendingTarget.card?.name_am}፦ ዒላማ ይምረጡ`
-              : 'ዒላማ እየተመረጠ ነው…'}
+              ? t(`${pendingTarget.card?.name_en}: pick a target`, `${pendingTarget.card?.name_am}፦ ዒላማ ይምረጡ`)
+              : t('Opponent is picking a target…', 'ዒላማ እየተመረጠ ነው…')}
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
             {pendingTarget.options.map(opt => {
@@ -125,7 +128,7 @@ export function CardOffer() {
                     opacity: isChooser ? 1 : 0.6,
                   }}
                 >
-                  {opt.label || opt.name}
+                  {opt.label ? t(opt.labelEn, opt.label) : opt.name}
                 </button>
               );
             })}
@@ -159,14 +162,14 @@ export function CardOffer() {
       }}>
         {card ? (
           <>
-            <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 4 }}>{chooser?.name} መርጠዋል</div>
+            <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 4 }}>{chooser?.name} {t('picked', 'መርጠዋል')}</div>
             <div style={{ fontWeight: 'bold', fontSize: 18 }}>
-              {card.name_am} <span style={{ fontSize: 13, opacity: 0.75, fontWeight: 'normal' }}>• {RARITY_AM[card.rarity]}</span>
+              {t(card.name_en, card.name_am)} <span style={{ fontSize: 13, opacity: 0.75, fontWeight: 'normal' }}>• {t(RARITY_EN[card.rarity], RARITY_AM[card.rarity])}</span>
             </div>
-            <div style={{ fontSize: 14 }}>{card.description_am}</div>
+            <div style={{ fontSize: 14 }}>{t(card.description_en, card.description_am)}</div>
           </>
         ) : (
-          <div style={{ fontWeight: 'bold' }}>{chooser?.name} ካርዱን ትተዋል።</div>
+          <div style={{ fontWeight: 'bold' }}>{chooser?.name} {t('skipped the card.', 'ካርዱን ትተዋል።')}</div>
         )}
         <style>{`
           @keyframes fadeBanner {

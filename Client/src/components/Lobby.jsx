@@ -1,8 +1,13 @@
+import { useT } from '../lang';
 import { useState, useEffect } from 'react';
 import { useGameStore } from '../store/gameStore';
 
 const FIRST = ['ጀግና', 'ፈጣን', 'ደፋር', 'ብልህ', 'ኃያል', 'ዕድለኛ', 'ቀልደኛ', 'ኩሩ', 'ንቁ', 'ጎበዝ', 'ደስተኛ', 'ሚስጥራዊ'];
 const SECOND = ['አንበሳ', 'ነብር', 'ንስር', 'ቀበሮ', 'ዝሆን', 'ጎሽ', 'ተኩላ', 'ዋልያ', 'ጭልፊት', 'ቀጭኔ', 'አዞ', 'ጉማሬ'];
+const ERRORS_EN = {
+  ROOM_NOT_FOUND: 'Room not found.', ROOM_FULL: 'The room is full.',
+  GAME_STARTED: 'The game has already started.', NEED_AT_LEAST_2: 'You need at least 2 players.',
+};
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const ERRORS = {
   ROOM_NOT_FOUND: 'ክፍሉ አልተገኘም።', ROOM_FULL: 'ክፍሉ ሞልቷል።',
@@ -10,6 +15,7 @@ const ERRORS = {
 };
 
 export function Lobby() {
+  const t = useT();
   const store = useGameStore();
   const [name, setName] = useState('');
   const [joinCode, setJoinCode] = useState('');
@@ -44,7 +50,7 @@ export function Lobby() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 440 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <h3 style={{ margin: 0 }}>
-            Room: <span style={{ color: '#ffd700' }}>{store.roomCode}</span>
+            {t('Room', 'ክፍል')}: <span style={{ color: '#ffd700' }}>{store.roomCode}</span>
           </h3>
           <button
             onClick={handleCopy}
@@ -59,12 +65,12 @@ export function Lobby() {
               fontSize: 13,
             }}
           >
-            {copied ? 'Copied! ✓' : 'Copy Code'}
+            {copied ? t('Copied! ✓', 'ተቀድቷል! ✓') : t('Copy Code', 'ኮድ ይቅዱ')}
           </button>
         </div>
 
         <div>
-          Players ({store.players.length}):
+          {t('Players', 'ተጫዋቾች')} ({store.players.length}):
           <ul style={{ margin: '8px 0 0 0', paddingLeft: 20 }}>
             {store.players.map(p => (
               <li key={p.id}>{p.icon} {p.name}</li>
@@ -85,7 +91,7 @@ export function Lobby() {
             cursor: 'pointer',
           }}
         >
-          Start Game (ጨዋታ ይጀምሩ)
+          {t('Start Game', 'ጨዋታ ይጀምሩ')}
         </button>
       </div>
     );
@@ -94,23 +100,23 @@ export function Lobby() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 400 }}>
       <div style={{ background: '#1e1e2f', border: '1px solid #444', borderRadius: 10, padding: 12, lineHeight: 1.7 }}>
-        <b>ይህ ሉዶ ከኃይል ካርዶች ጋር ነው! 🃏</b>
-        <div>⭐ ኳስዎ ወርቃማ ኮከብ ላይ ካረፈ ካርድ ይመርጣሉ።</div>
-        <div>💥 ካርዶች ይረዱዎታል ወይም ጠላትን ወደኋላ ይመልሳሉ።</div>
-        <div>🎲 6 ካላገኙ የማግኘት ዕድልዎ እየጨመረ ይሄዳል።</div>
-        <div>🏆 4ቱንም ኳሶች መሃል ያስገቡ ያሸንፋሉ።</div>
+        <b>{t('This is Ludo with power cards! 🃏', 'ይህ ሉዶ ከኃይል ካርዶች ጋር ነው! 🃏')}</b>
+        <div>{t('⭐ Land on a gold star to pick a card.', '⭐ ኳስዎ ወርቃማ ኮከብ ላይ ካረፈ ካርድ ይመርጣሉ።')}</div>
+        <div>{t('💥 Cards help you or push opponents back.', '💥 ካርዶች ይረዱዎታል ወይም ጠላትን ወደኋላ ይመልሳሉ።')}</div>
+        <div>{t('🎲 No six? Your chance of one keeps rising.', '🎲 6 ካላገኙ የማግኘት ዕድልዎ እየጨመረ ይሄዳል።')}</div>
+        <div>{t('🏆 Get all 4 balls to the centre to win.', '🏆 4ቱንም ኳሶች መሃል ያስገቡ ያሸንፋሉ።')}</div>
       </div>
-      {store.error && <div style={{ color: '#ff8a80' }}>{ERRORS[store.error] || store.error}</div>}
+      {store.error && <div style={{ color: '#ff8a80' }}>{t(ERRORS_EN[store.error], ERRORS[store.error]) || store.error}</div>}
 
       <button
         type="button"
         onClick={() => setName(`${pick(FIRST)} ${pick(SECOND)}`)}
         style={{ padding: 10, borderRadius: 8, border: '1px solid #ffd700', background: '#2a2a40', color: '#fff', cursor: 'pointer' }}
       >
-        🎲 ስም ይፍጠሩልኝ
+        🎲 {t('Random name', 'ስም ይፍጠሩልኝ')}
       </button>
       <input
-        placeholder="Your name (ስምዎ)"
+        placeholder={t('Your name', 'ስምዎ')}
         value={name}
         onChange={e => setName(e.target.value)}
         style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#1e1e2f', color: '#fff' }}
@@ -129,12 +135,12 @@ export function Lobby() {
           cursor: 'pointer',
         }}
       >
-        Create Room (ክፍል ይፍጠሩ)
+        {t('Create Room', 'ክፍል ይፍጠሩ')}
       </button>
 
       <div style={{ display: 'flex', gap: 8 }}>
         <input
-          placeholder="Room Code"
+          placeholder={t('Room Code', 'የክፍል ኮድ')}
           value={joinCode}
           onChange={e => setJoinCode(e.target.value.toUpperCase())}
           style={{ padding: 10, flex: 1, borderRadius: 8, border: '1px solid #444', background: '#1e1e2f', color: '#fff' }}
@@ -150,7 +156,7 @@ export function Lobby() {
             cursor: 'pointer',
           }}
         >
-          Join (ይቀላቀሉ)
+          {t('Join', 'ይቀላቀሉ')}
         </button>
       </div>
     </div>

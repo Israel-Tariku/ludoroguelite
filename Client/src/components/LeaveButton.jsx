@@ -1,3 +1,4 @@
+import { tr, useT } from '../lang';
 import { useEffect } from 'react';
 import { useGameStore } from '../store/gameStore';
 
@@ -7,21 +8,22 @@ const backToMenu = () => {
 };
 
 export function LeaveButton() {
+  const t = useT();
   const socket = useGameStore(s => s.socket);
   const roomCode = useGameStore(s => s.roomCode);
   const playerId = useGameStore(s => s.playerId);
 
   useEffect(() => {
     if (!socket) return;
-    const closed = () => { window.alert('The host ended the game.'); backToMenu(); };
+    const closed = () => { window.alert(tr('The host ended the game.', 'አስተናጋጅ ጨዋታውን ዘግተዋል።')); backToMenu(); };
     const aborted = () => {
       useGameStore.setState({
         state: null, lastRoll: null, lastMove: null, cardOffer: null, pendingTarget: null,
         rollChoice: null, bonusPending: null, gameOver: null,
       });
-      window.alert('Everyone else left. You are back in the waiting room.');
+      window.alert(tr('Everyone else left. You are back in the waiting room.', 'ሌሎቹ ወጥተዋል። ወደ መጠበቂያ ክፍል ተመልሰዋል።'));
     };
-    const kicked = () => { window.alert('ከጨዋታው በአስተናጋጅ ወጥተዋል።'); backToMenu(); };
+    const kicked = () => { window.alert(tr('The host removed you from the game.', 'ከጨዋታው በአስተናጋጅ ወጥተዋል።')); backToMenu(); };
     socket.on('room:kicked', kicked);
     socket.on('room:closed', closed);
     socket.on('game:aborted', aborted);
@@ -31,7 +33,7 @@ export function LeaveButton() {
   if (!roomCode) return null;
 
   const leave = () => {
-    if (!window.confirm('Leave? If you are the host, the game ends for everyone.')) return;
+    if (!window.confirm(tr('Leave? If you are the host, the game ends for everyone.', 'ይውጡ? አስተናጋጅ ከሆኑ ጨዋታው ለሁሉም ይዘጋል።'))) return;
     socket.emit('room:leave', { code: roomCode, playerId }, backToMenu);
   };
 
@@ -43,7 +45,7 @@ export function LeaveButton() {
         border: '1px solid #e57373', background: '#2a2a40', color: '#fff', cursor: 'pointer',
       }}
     >
-      ← Leave
+      ← {t('Leave', 'ይውጡ')}
     </button>
   );
 }

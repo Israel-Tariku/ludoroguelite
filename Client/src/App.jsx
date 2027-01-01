@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
+import { useT } from './lang';
 import { isMuted, toggleMuted } from './sound';
 import { useSocket } from './hooks/useSocket';
 import { useGameStore } from './store/gameStore';
@@ -34,6 +35,7 @@ function DiceFace({ value }) {
 
 export default function App() {
   useSocket();
+  const t = useT();
   const socket = useGameStore(s => s.socket);
   const state = useGameStore(s => s.state);
   const playerId = useGameStore(s => s.playerId);
@@ -87,7 +89,7 @@ export default function App() {
     return (
       <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
         <h1 style={{ marginTop: 0 }}>ሉዶ Roguelite</h1>
-        <p style={{ opacity: 0.7 }}>Server: {connected ? '🟢 connected' : '🔴 disconnected'}</p>
+        <p style={{ opacity: 0.7 }}>{t('Server', 'ሰርቨር')}: {connected ? t('🟢 connected', '🟢 ተገናኝቷል') : t('🔴 disconnected', '🔴 ተቋርጧል')}</p>
         <Lobby />
       </div>
     );
@@ -101,8 +103,8 @@ export default function App() {
     <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
       <h1 style={{ marginTop: 0 }}>ሉዶ Roguelite</h1>
       <p>
-        Turn: <b>{state.players.find(p => p.id === state.turn.currentPlayerId)?.name}</b>
-        {myTurn ? ' (your turn)' : ''}
+        {t('Turn', 'ተራ')}: <b>{state.players.find(p => p.id === state.turn.currentPlayerId)?.name}</b>
+        {myTurn ? t(' (your turn)', ' (የእርስዎ ተራ)') : ''}
       </p>
 
       <button
@@ -127,7 +129,7 @@ export default function App() {
           }}>
             {rollChoice.playerId === playerId ? (
               <>
-                <h2>Pick your roll (ሁለተኛ እስንፋስ)</h2>
+                <h2>{t('Pick your roll', 'ዳይስ ይምረጡ')}</h2>
                 <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 16 }}>
                   {['a', 'b'].map(which => {
                     const val = which === 'a' ? rollChoice.diceA : rollChoice.diceB;
@@ -142,14 +144,14 @@ export default function App() {
                         }}
                       >
                         <DiceFace value={val} />
-                        <span>Pick {val}</span>
+                        <span>{t('Pick', 'ይምረጡ')} {val}</span>
                       </button>
                     );
                   })}
                 </div>
               </>
             ) : (
-              <h2>Waiting for opponent to pick their roll…</h2>
+              <h2>{t('Waiting for opponent to pick their roll…', 'ዳይስ እየተመረጠ ነው…')}</h2>
             )}
           </div>
         </div>
@@ -167,12 +169,12 @@ export default function App() {
             border: '3px solid #ffd700',
             boxShadow: '0 0 40px rgba(255,215,0,0.5)',
           }}>
-            <h1 style={{ margin: 0, fontSize: 36 }}>🏆 አሸናፊ!</h1>
+            <h1 style={{ margin: 0, fontSize: 36 }}>🏆 {t('Winner!', 'አሸናፊ!')}</h1>
             <h2 style={{ marginTop: 12 }}>
-              <span style={{ color: winner.color }}>{winner.name}</span> wins!
+              <span style={{ color: winner.color }}>{winner.name}</span> {t('wins!', 'አሸንፈዋል!')}
             </h2>
             <p style={{ opacity: 0.8, marginTop: 8 }}>
-              All 4 tokens made it home.
+              {t('All 4 balls made it home.', '4ቱም ኳሶች ገብተዋል።')}
             </p>
 
             <button
@@ -193,7 +195,7 @@ export default function App() {
                 cursor: 'pointer',
               }}
             >
-              Back to Lobby (ወደ ሎቢ ይመለሱ)
+              {t('Back to Lobby', 'ወደ ሎቢ ይመለሱ')}
             </button>
           </div>
         </div>
