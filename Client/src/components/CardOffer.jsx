@@ -12,7 +12,7 @@ const CARD_CSS = `
 .hand { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 16px; }
 .pc { --c: #4caf50; flex: 1 1 160px; max-width: 220px; min-height: 220px; display: flex; flex-direction: column;
   align-items: center; gap: 6px; padding: 14px; border: 2px solid var(--c); border-radius: 14px; color: #fff;
-  background: linear-gradient(165deg, color-mix(in srgb, var(--c) 35%, #2a2a40), #20202f 65%);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--c) 35%, #473f78), #20202f 65%);
   box-shadow: 0 6px 16px rgba(0,0,0,.45); cursor: pointer; animation: deal .25s ease both; transition: transform .12s; }
 .pc.rare { --c: #7c4dff; }
 .pc.wild { --c: #ff8f00; box-shadow: 0 0 22px rgba(255,143,0,.45); }
@@ -56,7 +56,7 @@ export function CardOffer() {
         display: 'grid', placeItems: 'center', zIndex: 1000, padding: 16,
       }}>
         <div style={{
-          background: '#1e1e2f', padding: 20, borderRadius: 16,
+          background: '#3b3466', padding: 20, borderRadius: 16,
           maxWidth: 760, width: '100%', maxHeight: '92vh', overflowY: 'auto', color: '#fff',
         }}>
           <style>{CARD_CSS}</style>
@@ -102,7 +102,7 @@ export function CardOffer() {
         display: 'grid', placeItems: 'center', zIndex: 1000, padding: 16,
       }}>
         <div style={{
-          background: '#1e1e2f', padding: 24, borderRadius: 12,
+          background: '#3b3466', padding: 24, borderRadius: 12,
           maxWidth: 520, width: '100%', color: '#fff',
         }}>
           <h2>
@@ -120,7 +120,7 @@ export function CardOffer() {
                   onClick={() => pickTarget(opt.id)}
                   style={{
                     padding: '12px 16px', borderRadius: 8, textAlign: 'left',
-                    background: '#2a2a40', color: '#fff',
+                    background: '#473f78', color: '#fff',
                     border: `2px solid ${targetPlayer ? ({
                       red: '#e53935', green: '#43a047', yellow: '#fdd835', blue: '#1e88e5'
                     }[targetPlayer.color] || '#555') : '#555'}`,

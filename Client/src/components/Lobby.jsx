@@ -52,15 +52,15 @@ export function Lobby() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 440 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <h3 style={{ margin: 0 }}>
-            {t('Room', 'ክፍል')}: <span style={{ color: '#e0b84c' }}>{store.roomCode}</span>
+            {t('Room', 'ክፍል')}: <span style={{ color: '#ffd23f' }}>{store.roomCode}</span>
           </h3>
           <button
             onClick={handleCopy}
             style={{
               padding: '6px 12px',
               borderRadius: 8,
-              border: '1px solid #e0b84c',
-              background: copied ? '#2e7d32' : '#2a2a40',
+              border: '1px solid #ffd23f',
+              background: copied ? '#2e7d32' : '#473f78',
               color: '#fff',
               cursor: 'pointer',
               fontWeight: 'bold',
@@ -88,7 +88,7 @@ export function Lobby() {
             fontWeight: 'bold',
             borderRadius: 10,
             border: 'none',
-            background: 'linear-gradient(135deg, #e0b84c, #c9903f)',
+            background: 'linear-gradient(135deg, #ffd23f, #ff8c42)',
             color: '#1a1a1a',
             cursor: 'pointer',
           }}
@@ -101,7 +101,7 @@ export function Lobby() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 400 }}>
-      <div style={{ background: '#1e1e2f', border: '1px solid #444', borderRadius: 10, padding: 12, lineHeight: 1.7 }}>
+      <div style={{ background: '#3b3466', border: '1px solid #444', borderRadius: 10, padding: 12, lineHeight: 1.7 }}>
         <b>{t('This is Ludo with power cards! 🃏', 'ይህ ሉዶ ከኃይል ካርዶች ጋር ነው! 🃏')}</b>
         <div>{t('⭐ Land on a gold star to pick a card.', '⭐ ኳስዎ ወርቃማ ኮከብ ላይ ካረፈ ካርድ ይመርጣሉ።')}</div>
         <div>{t('💥 Cards help you or push opponents back.', '💥 ካርዶች ይረዱዎታል ወይም ጠላትን ወደኋላ ይመልሳሉ።')}</div>
@@ -113,7 +113,7 @@ export function Lobby() {
       <button
         type="button"
         onClick={() => setName(`${pick(FIRST)} ${pick(SECOND)}`)}
-        style={{ padding: 10, borderRadius: 8, border: '1px solid #e0b84c', background: '#2a2a40', color: '#fff', cursor: 'pointer' }}
+        style={{ padding: 10, borderRadius: 8, border: '1px solid #ffd23f', background: '#473f78', color: '#fff', cursor: 'pointer' }}
       >
         🎲 {t('Random name', 'ስም ይፍጠሩልኝ')}
       </button>
@@ -121,7 +121,7 @@ export function Lobby() {
         placeholder={t('Your name', 'ስምዎ')}
         value={name}
         onChange={e => setName(e.target.value)}
-        style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#1e1e2f', color: '#fff' }}
+        style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#3b3466', color: '#fff' }}
       />
 
       <button
@@ -132,7 +132,7 @@ export function Lobby() {
           fontWeight: 'bold',
           borderRadius: 10,
           border: 'none',
-          background: 'linear-gradient(135deg, #e0b84c, #c9903f)',
+          background: 'linear-gradient(135deg, #ffd23f, #ff8c42)',
           color: '#1a1a1a',
           cursor: 'pointer',
         }}
@@ -142,12 +142,12 @@ export function Lobby() {
 
       <button
         onClick={() => setShowLocal(!showLocal)}
-        style={{ padding: 10, borderRadius: 10, border: '1px solid #e0b84c', background: '#2a2a40', color: '#fff', cursor: 'pointer', fontWeight: 'bold' }}
+        style={{ padding: 10, borderRadius: 10, border: '1px solid #ffd23f', background: '#473f78', color: '#fff', cursor: 'pointer', fontWeight: 'bold' }}
       >
         📱 {t('Play on this device', 'በዚህ ስልክ ይጫወቱ')}
       </button>
       {showLocal && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#1e1e2f', border: '1px solid #444', borderRadius: 10, padding: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#3b3466', border: '1px solid #444', borderRadius: 10, padding: 12 }}>
           <div style={{ display: 'flex', gap: 8 }}>
             {[2, 3, 4].map(n => (
               <button
@@ -155,7 +155,7 @@ export function Lobby() {
                 onClick={() => setSeats(Array.from({ length: n }, (_, i) => seats[i] || ''))}
                 style={{
                   flex: 1, padding: 8, borderRadius: 8, cursor: 'pointer', color: '#fff',
-                  border: '1px solid #e0b84c', background: seats.length === n ? '#8a6d00' : '#2a2a40',
+                  border: '1px solid #ffd23f', background: seats.length === n ? '#8a6d00' : '#473f78',
                 }}
               >
                 {n} {t('players', 'ተጫዋች')}
@@ -168,12 +168,12 @@ export function Lobby() {
               placeholder={`${t('Player', 'ተጫዋች')} ${i + 1}`}
               value={seat}
               onChange={e => setSeats(seats.map((x, j) => (j === i ? e.target.value : x)))}
-              style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#2a2a40', color: '#fff' }}
+              style={{ padding: 10, borderRadius: 8, border: '1px solid #444', background: '#473f78', color: '#fff' }}
             />
           ))}
           <button
             onClick={() => store.createLocal(seats.map(x => x.trim() || `${pick(FIRST)} ${pick(SECOND)}`))}
-            style={{ padding: 10, borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: 'linear-gradient(135deg, #e0b84c, #c9903f)', color: '#1a1a1a' }}
+            style={{ padding: 10, borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: 'linear-gradient(135deg, #ffd23f, #ff8c42)', color: '#1a1a1a' }}
           >
             {t('Start Game', 'ጨዋታ ይጀምሩ')}
           </button>
@@ -185,7 +185,7 @@ export function Lobby() {
           placeholder={t('Room Code', 'የክፍል ኮድ')}
           value={joinCode}
           onChange={e => setJoinCode(e.target.value.toUpperCase())}
-          style={{ padding: 10, flex: 1, borderRadius: 8, border: '1px solid #444', background: '#1e1e2f', color: '#fff' }}
+          style={{ padding: 10, flex: 1, borderRadius: 8, border: '1px solid #444', background: '#3b3466', color: '#fff' }}
         />
         <button
           onClick={() => store.joinRoom(joinCode, name || 'Player', 'vanguard')}

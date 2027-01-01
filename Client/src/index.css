@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-body { margin: 0; background: #22242e; color: #e8e6e0; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #2d2750; color: #fff6e9; font-family: system-ui, sans-serif; }
 .game { padding: 12px 4px 76px; max-width: 620px; margin: 0 auto; }
 .game h1 { font-size: 20px; margin: 4px 8px 58px; }
 .table { position: relative; width: min(100%, 600px, max(320px, calc(100vh - 250px))); margin: 0 auto; padding: 72px 0; }
@@ -9,9 +9,9 @@ body { margin: 0; background: #22242e; color: #e8e6e0; font-family: system-ui, s
 .turn-bar.left { left: 8px; }
 .turn-bar.right { right: 8px; flex-direction: row-reverse; }
 .turn-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.die { width: 60px; height: 60px; flex: none; padding: 5px; border-radius: 14px; background: #f3f0e8; border: 3px solid #8b8d99;
+.die { width: 60px; height: 60px; flex: none; padding: 5px; border-radius: 14px; background: #fff6e9; border: 3px solid #8f84c4;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.die-ready { border-color: #e0b84c; box-shadow: 0 0 0 4px rgba(224,184,76,.35); cursor: pointer; }
+.die-ready { border-color: #ffd23f; box-shadow: 0 0 0 4px rgba(255,210,63,.35); cursor: pointer; }
 .board-wrap { position: relative; }
 .board-wrap > svg { display: block; width: 100%; border-radius: 12px; touch-action: manipulation; }
 .hopper { position: absolute; left: 0; top: 0; width: 5%; height: 5%; display: none; pointer-events: none; will-change: transform; }

@@ -32,11 +32,12 @@ const HOME_COLUMNS = {
   blue:   [[7,13],[7,12],[7,11],[7,10],[7,9]],
 };
 
+const INK = '#43355c'; // plum outline, used instead of black
 const YARDS = {
-  red:    { x: 0, y: 0, color: '#c9676b', c1: '#d98a8d', c2: '#b5565b' },
-  green:  { x: 9, y: 0, color: '#6a9f78', c1: '#8dbb99', c2: '#588b67' },
-  yellow: { x: 9, y: 9, color: '#cfa955', c1: '#dfc27c', c2: '#b99342' },
-  blue:   { x: 0, y: 9, color: '#628bbb', c1: '#89abd2', c2: '#5079a8' },
+  red:    { x: 0, y: 0, color: '#ff6f91', c1: '#ff8fab', c2: '#f2517a' },
+  green:  { x: 9, y: 0, color: '#4ecf8a', c1: '#72e0a4', c2: '#2fb872' },
+  yellow: { x: 9, y: 9, color: '#ffc93c', c1: '#ffda6a', c2: '#f5ad1f' },
+  blue:   { x: 0, y: 9, color: '#4db5ff', c1: '#7acbff', c2: '#2c97ee' },
 };
 
 const START_COLOR = {
@@ -159,7 +160,7 @@ function HopLayer({ onHopping }) {
 
     onHopping({ playerId: player.id, tokenId: lastMove.tokenId });
     const yard = YARDS[player.color];
-    ball.style.background = `radial-gradient(circle at 35% 30%, #fff, ${yard.c1} 35%, ${yard.c2})`;
+    ball.style.background = yard.c2;
     mover.style.display = 'block';
     const px = mover.parentElement.clientWidth / BOARD;
     const half = mover.offsetWidth / 2;
@@ -208,13 +209,13 @@ function PlayerSpot({ player, isTurn, isMe }) {
   return (
     <g style={{ pointerEvents: 'none' }}>
       <text x={cx} y={cy - 30} textAnchor="middle" fontSize={30}>{player.icon}</text>
-      <text x={cx} y={cy + 6} textAnchor="middle" fontSize={30} fontWeight="bold" fill={isTurn ? '#a87c12' : '#2b2d3a'}>{progress}%</text>
-      <rect x={cx - 40} y={cy + 14} width={80} height={9} rx={4.5} fill="#d5d1c6" />
+      <text x={cx} y={cy + 6} textAnchor="middle" fontSize={30} fontWeight="bold" fill={isTurn ? '#e8590c' : INK}>{progress}%</text>
+      <rect x={cx - 40} y={cy + 14} width={80} height={9} rx={4.5} fill="#e9dccb" />
       <rect x={cx - 40} y={cy + 14} width={(80 * progress) / 100} height={9} rx={4.5} fill={yard.c2} />
-      <text x={cx} y={cy + 42} textAnchor="middle" fontSize={15} fontWeight="bold" fill="#2b2d3a">
+      <text x={cx} y={cy + 42} textAnchor="middle" fontSize={15} fontWeight="bold" fill={INK}>
         {player.name.slice(0, 11)}{isMe ? ' ★' : ''}
       </text>
-      <text x={cx} y={cy + 60} textAnchor="middle" fontSize={14} fill="#555a6b">{t('Home', 'ገብተዋል')} {home}/4</text>
+      <text x={cx} y={cy + 60} textAnchor="middle" fontSize={14} fill="#7b6d93">{t('Home', 'ገብተዋል')} {home}/4</text>
     </g>
   );
 }
@@ -256,7 +257,7 @@ export function Board({ onRoll, canRoll }) {
       {canMove && showGlow && (
         <circle
           cx={cx} cy={cy} r={r + 5}
-          fill="none" stroke="#e0b84c" strokeWidth={4}
+          fill="none" stroke="#ff9f1c" strokeWidth={4}
         />
       )}
       {canBonus && (
@@ -267,7 +268,7 @@ export function Board({ onRoll, canRoll }) {
           <animate attributeName="r" values={`${r + 3};${r + 8};${r + 3}`} dur="0.9s" repeatCount="indefinite" />
         </circle>
       )}
-      <circle cx={cx} cy={cy} r={r + 1.5} fill="#fff" stroke="#2b2d3a" strokeWidth={1.5} />
+      <circle cx={cx} cy={cy} r={r + 1.5} fill="#fff" stroke={INK} strokeWidth={2.5} />
       <circle
         cx={cx} cy={cy} r={canMove || canBonus ? 23 : r}
         fill="transparent"
@@ -277,7 +278,10 @@ export function Board({ onRoll, canRoll }) {
           if (canMove) return move(t.id);
         }}
       />
-      <circle cx={cx} cy={cy} r={r - 2} fill={`url(#token-${p.color})`} style={{ pointerEvents: 'none' }} />
+      <g style={{ pointerEvents: 'none' }}>
+        <circle cx={cx} cy={cy} r={r - 2.5} fill={YARDS[p.color].c2} />
+        <rect x={cx - r * 0.45} y={cy - r * 0.45} width={r * 0.35} height={r * 0.35} fill="#fff" />
+      </g>
     </g>
   );
 
@@ -311,15 +315,15 @@ export function Board({ onRoll, canRoll }) {
           ))}
         </defs>
 
-        <rect x={0} y={0} width={BOARD} height={BOARD} fill="#3a3d4c" rx={16} />
+        <rect x={0} y={0} width={BOARD} height={BOARD} fill={INK} rx={10} />
 
         {Object.entries(YARDS).map(([color, y]) => (
           <g key={color}>
-            <rect x={y.x * CELL} y={y.y * CELL} width={6 * CELL} height={6 * CELL} fill={`url(#yard-${color})`} rx={8} />
+            <rect x={y.x * CELL} y={y.y * CELL} width={6 * CELL} height={6 * CELL} fill={y.color} rx={6} />
             <rect
               x={y.x * CELL + 0.75 * CELL} y={y.y * CELL + 0.75 * CELL}
               width={4.5 * CELL} height={4.5 * CELL}
-              fill="#efece4" rx={18}
+              fill="#fff6e9" rx={10} stroke={INK} strokeWidth={5}
             />
           </g>
         ))}
@@ -329,15 +333,26 @@ export function Board({ onRoll, canRoll }) {
           const isStar = STAR_CELLS.includes(i);
           const isStart = START_COLOR[i] !== undefined;
           const isTrap = state.ruleBreaks.some(rb => rb.type === 'random_safe_trap' && rb.cell === i);
-          const fill = isTrap ? '#8a6aa8' : isStar ? '#e8cf8a' : isStart ? START_COLOR[i] : '#efece4';
+          const fill = isTrap ? '#b983ff' : isStar ? '#ffe45e' : isStart ? START_COLOR[i] : '#fff6e9';
           return (
             <rect
               key={i}
               x={cx - CELL / 2 + 2.5} y={cy - CELL / 2 + 2.5}
-              width={CELL - 5} height={CELL - 5} rx={6}
+              width={CELL - 5} height={CELL - 5} rx={3}
               fill={fill}
-              stroke={isStar ? '#a8873a' : 'rgba(0,0,0,0.2)'}
-              strokeWidth={isStar ? 2.2 : 1.2}
+              stroke={INK}
+              strokeWidth={1.5}
+            />
+          );
+        })}
+
+        {STAR_CELLS.map(i => {
+          const { cx, cy } = cellCenter(TRACK_PATH[i]);
+          return (
+            <path
+              key={`star-${i}`}
+              d={`M${cx + 0} ${cy + -13} L${cx + 4} ${cy + -4} L${cx + 13} ${cy + -3} L${cx + 6} ${cy + 3} L${cx + 8} ${cy + 12} L${cx + 0} ${cy + 7} L${cx + -8} ${cy + 12} L${cx + -6} ${cy + 3} L${cx + -13} ${cy + -3} L${cx + -4} ${cy + -4}z`}
+              fill="#ff9f1c" stroke={INK} strokeWidth={2} strokeLinejoin="round"
             />
           );
         })}
@@ -350,9 +365,9 @@ export function Board({ onRoll, canRoll }) {
                 <rect
                   key={i}
                   x={cx - CELL / 2 + 2.5} y={cy - CELL / 2 + 2.5}
-                  width={CELL - 5} height={CELL - 5} rx={6}
-                  fill={`url(#yard-${color})`}
-                  stroke="rgba(255,255,255,0.2)" strokeWidth={1.2}
+                  width={CELL - 5} height={CELL - 5} rx={3}
+                  fill={YARDS[color].color}
+                  stroke={INK} strokeWidth={1.5}
                 />
               );
             })}
@@ -360,10 +375,10 @@ export function Board({ onRoll, canRoll }) {
         ))}
 
         {/* Center triangles matching home columns: Left Red, Top Green, Right Yellow, Bottom Blue */}
-        <polygon points={`${6*CELL},${6*CELL} ${6*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-red)`} />
-        <polygon points={`${6*CELL},${6*CELL} ${9*CELL},${6*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-green)`} />
-        <polygon points={`${9*CELL},${6*CELL} ${9*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-yellow)`} />
-        <polygon points={`${6*CELL},${9*CELL} ${9*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={`url(#yard-blue)`} />
+        <polygon points={`${6*CELL},${6*CELL} ${6*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={YARDS.red.color} stroke={INK} strokeWidth={2} />
+        <polygon points={`${6*CELL},${6*CELL} ${9*CELL},${6*CELL} ${7.5*CELL},${7.5*CELL}`} fill={YARDS.green.color} stroke={INK} strokeWidth={2} />
+        <polygon points={`${9*CELL},${6*CELL} ${9*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={YARDS.yellow.color} stroke={INK} strokeWidth={2} />
+        <polygon points={`${6*CELL},${9*CELL} ${9*CELL},${9*CELL} ${7.5*CELL},${7.5*CELL}`} fill={YARDS.blue.color} stroke={INK} strokeWidth={2} />
 
         {/* Base Tokens — miniaturized */}
         {state.players.map(p => {
@@ -416,8 +431,8 @@ export function Board({ onRoll, canRoll }) {
                 return renderToken(p, t, center.cx + dx, center.cy + dy, canBonus ? r + 1.5 : r, canMove, canBonus, `${p.id}-${t.id}`, false);
               })}
               <g transform={`translate(${center.cx + 11}, ${center.cy - 10})`}>
-                <circle r={7} fill="#1a1a2e" stroke="#e0b84c" strokeWidth={1.5} />
-                <text textAnchor="middle" dy="3" fontSize="9" fontWeight="bold" fill="#e0b84c">
+                <circle r={7} fill="#1a1a2e" stroke="#ffd23f" strokeWidth={1.5} />
+                <text textAnchor="middle" dy="3" fontSize="9" fontWeight="bold" fill="#ffd23f">
                   {total}
                 </text>
               </g>
