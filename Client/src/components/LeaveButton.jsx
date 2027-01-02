@@ -45,7 +45,7 @@ export function LeaveButton() {
       onClick={leave}
       style={{
         position: 'fixed', top: 14, right: 60, zIndex: 1200, padding: '8px 14px', borderRadius: 8,
-        border: '1px solid #e57373', background: '#473f78', color: '#fff', cursor: 'pointer',
+        border: '1px solid #e57373', background: 'var(--panel2)', color: '#fff', cursor: 'pointer',
       }}
     >
       ← {t('Leave', 'ይውጡ')}

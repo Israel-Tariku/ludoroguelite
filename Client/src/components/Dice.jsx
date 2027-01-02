@@ -56,8 +56,8 @@ export function Dice({ value, rollId, onRoll, disabled }) {
     >
       <svg viewBox="0 0 100 100" width="100%" height="100%">
         {PIPS[face]
-          ? PIPS[face].map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={10} fill="#43355c" />)
-          : <text x={50} y={68} textAnchor="middle" fontSize={54} fontWeight="bold" fill="#43355c">{face}</text>}
+          ? PIPS[face].map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={10} fill="var(--ink)" />)
+          : <text x={50} y={68} textAnchor="middle" fontSize={54} fontWeight="bold" fill="var(--ink)">{face}</text>}
       </svg>
     </button>
   );

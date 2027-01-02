@@ -22,7 +22,7 @@ export function CharacterSelect({ onSelect }) {
             onClick={() => setSelected(c.id)}
             style={{
               padding: '8px 12px',
-              border: selected === c.id ? '2px solid #ffd23f' : '1px solid #555',
+              border: selected === c.id ? '2px solid var(--gold)' : '1px solid #555',
               background: selected === c.id ? '#333' : '#222',
               color: '#fff',
               cursor: 'pointer',

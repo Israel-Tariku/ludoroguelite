@@ -120,7 +120,7 @@ export default function App() {
           display: 'grid', placeItems: 'center', zIndex: 1050, padding: 16,
         }}>
           <div style={{
-            background: '#3b3466', padding: 24, borderRadius: 12,
+            background: 'var(--panel)', padding: 24, borderRadius: 12,
             maxWidth: 420, width: '100%', color: '#fff', textAlign: 'center',
           }}>
             {rollChoice.playerId === playerId ? (
@@ -134,8 +134,8 @@ export default function App() {
                         key={which}
                         onClick={() => chooseRoll(which)}
                         style={{
-                          padding: 12, borderRadius: 10, background: '#473f78',
-                          border: '2px solid #ffd23f', cursor: 'pointer',
+                          padding: 12, borderRadius: 10, background: 'var(--panel2)',
+                          border: '2px solid var(--gold)', cursor: 'pointer',
                           color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
                         }}
                       >
@@ -160,9 +160,9 @@ export default function App() {
           display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16,
         }}>
           <div style={{
-            background: '#3b3466', padding: 32, borderRadius: 16,
+            background: 'var(--panel)', padding: 32, borderRadius: 16,
             maxWidth: 460, width: '100%', color: '#fff', textAlign: 'center',
-            border: '3px solid #ffd23f',
+            border: '3px solid var(--gold)',
             boxShadow: '0 0 40px rgba(255,215,0,0.5)',
           }}>
             <h1 style={{ margin: 0, fontSize: 36 }}>🏆 {t('Winner!', 'አሸናፊ!')}</h1>
@@ -186,7 +186,7 @@ export default function App() {
                 fontWeight: 'bold',
                 borderRadius: 10,
                 border: 'none',
-                background: 'linear-gradient(135deg, #ffd23f, #ff8c42)',
+                background: 'linear-gradient(135deg, var(--gold), var(--gold2))',
                 color: '#1a1a1a',
                 cursor: 'pointer',
               }}
